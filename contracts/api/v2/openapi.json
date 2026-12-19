@@ -1428,6 +1428,18 @@
           "download_transcode_allowed": {
             "type": "boolean"
           },
+          "group_max_streams": {
+            "description": "Shared concurrent stream cap across all members in this group; 0 or absent means unlimited",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "group_max_transcodes": {
+            "description": "Shared concurrent video transcode cap across all members in this group; 0 or absent means unlimited",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
           "id": {
             "description": "Opaque identifier",
             "examples": [
@@ -1546,6 +1558,18 @@
           "download_transcode_allowed": {
             "type": "boolean"
           },
+          "group_max_streams": {
+            "description": "Shared concurrent stream cap across all members in this group; 0 means unlimited",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "group_max_transcodes": {
+            "description": "Shared concurrent video transcode cap across all members in this group; 0 means unlimited",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
           "is_default": {
             "type": "boolean"
           },
@@ -1635,6 +1659,18 @@
           },
           "download_transcode_allowed": {
             "type": "boolean"
+          },
+          "group_max_streams": {
+            "description": "Shared concurrent stream cap across all members in this group; 0 or absent means unlimited",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "group_max_transcodes": {
+            "description": "Shared concurrent video transcode cap across all members in this group; 0 or absent means unlimited",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
           },
           "id": {
             "description": "Opaque identifier",
@@ -5058,6 +5094,8 @@
               "max_playback_quality",
               "max_streams",
               "max_transcodes",
+              "group_max_streams",
+              "group_max_transcodes",
               "max_remote_stream_bitrate_kbps",
               "max_local_stream_bitrate_kbps",
               "max_profiles",

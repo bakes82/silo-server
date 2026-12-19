@@ -27,6 +27,8 @@ type Group struct {
 	AudioTranscodeAllowed      bool
 	MaxStreams                 int
 	MaxTranscodes              int
+	GroupMaxStreams            int
+	GroupMaxTranscodes         int
 	MaxRemoteStreamBitrateKbps int
 	MaxLocalStreamBitrateKbps  int
 	MaxProfiles                int
@@ -50,6 +52,8 @@ func (g Group) Policy() GroupPolicy {
 		AudioTranscodeAllowed:      g.AudioTranscodeAllowed,
 		MaxStreams:                 g.MaxStreams,
 		MaxTranscodes:              g.MaxTranscodes,
+		GroupMaxStreams:            g.GroupMaxStreams,
+		GroupMaxTranscodes:         g.GroupMaxTranscodes,
 		MaxRemoteStreamBitrateKbps: g.MaxRemoteStreamBitrateKbps,
 		MaxLocalStreamBitrateKbps:  g.MaxLocalStreamBitrateKbps,
 		MaxProfiles:                g.MaxProfiles,
@@ -70,6 +74,8 @@ type CreateGroupInput struct {
 	AudioTranscodeAllowed      bool
 	MaxStreams                 int
 	MaxTranscodes              int
+	GroupMaxStreams            int
+	GroupMaxTranscodes         int
 	MaxRemoteStreamBitrateKbps int
 	MaxLocalStreamBitrateKbps  int
 	MaxProfiles                int // 0 = DefaultMaxProfiles
@@ -90,6 +96,8 @@ type UpdateGroupInput struct {
 	AudioTranscodeAllowed      *bool
 	MaxStreams                 *int
 	MaxTranscodes              *int
+	GroupMaxStreams            *int
+	GroupMaxTranscodes         *int
 	MaxRemoteStreamBitrateKbps *int
 	MaxLocalStreamBitrateKbps  *int
 	MaxProfiles                *int
@@ -108,7 +116,23 @@ var (
 	// default group at creation, so losing it would create them ungrouped and
 	// uncapped (the legacy per-user column defaults were retired).
 	ErrDefaultGroupRequired = errors.New("a default access group is required")
+	// ErrGroupInvalidStreamPool reports a per-account stream or transcode cap
+	// that exceeds the access group's shared pool cap.
+	ErrGroupInvalidStreamPool = errors.New("per-account stream or transcode limit cannot exceed access group pool limit")
 )
+
+// ValidateGroupStreamPoolLimits ensures positive per-account stream/transcode
+// caps do not exceed positive group-wide pool caps. A zero per-account cap
+// remains valid because 0 means "no per-account cap beyond the group pool".
+func ValidateGroupStreamPoolLimits(maxStreams, maxTranscodes, groupMaxStreams, groupMaxTranscodes int) error {
+	if groupMaxStreams > 0 && maxStreams > groupMaxStreams {
+		return ErrGroupInvalidStreamPool
+	}
+	if groupMaxTranscodes > 0 && maxTranscodes > groupMaxTranscodes {
+		return ErrGroupInvalidStreamPool
+	}
+	return nil
+}
 
 // GroupStore persists access groups in Postgres.
 type GroupStore struct {
@@ -122,7 +146,7 @@ func NewGroupStore(pool *pgxpool.Pool) *GroupStore {
 
 const accessGroupSelectColumns = `g.id, g.name, g.description, g.library_ids, g.max_playback_quality,
 	g.download_allowed, g.download_transcode_allowed, g.transcode_allowed, g.audio_transcode_allowed,
-	g.max_streams, g.max_transcodes, g.max_remote_stream_bitrate_kbps, g.max_local_stream_bitrate_kbps,
+	g.max_streams, g.max_transcodes, g.group_max_streams, g.group_max_transcodes, g.max_remote_stream_bitrate_kbps, g.max_local_stream_bitrate_kbps,
 	g.max_profiles, g.allowed_permissions, g.requests_allowed, g.is_default, g.created_at, g.updated_at, g.configuration_revision`
 
 type groupScanner interface {
@@ -143,6 +167,8 @@ func scanGroup(row groupScanner) (*Group, error) {
 		&g.AudioTranscodeAllowed,
 		&g.MaxStreams,
 		&g.MaxTranscodes,
+		&g.GroupMaxStreams,
+		&g.GroupMaxTranscodes,
 		&g.MaxRemoteStreamBitrateKbps,
 		&g.MaxLocalStreamBitrateKbps,
 		&g.MaxProfiles,
@@ -171,6 +197,8 @@ func scanGroupPolicy(row groupScanner) (*GroupPolicy, error) {
 		&p.AudioTranscodeAllowed,
 		&p.MaxStreams,
 		&p.MaxTranscodes,
+		&p.GroupMaxStreams,
+		&p.GroupMaxTranscodes,
 		&p.MaxRemoteStreamBitrateKbps,
 		&p.MaxLocalStreamBitrateKbps,
 		&p.MaxProfiles,
@@ -232,6 +260,9 @@ func (s *GroupStore) Create(ctx context.Context, input CreateGroupInput) (*Group
 	if name == "" {
 		return nil, fmt.Errorf("access group name is required")
 	}
+	if err := ValidateGroupStreamPoolLimits(input.MaxStreams, input.MaxTranscodes, input.GroupMaxStreams, input.GroupMaxTranscodes); err != nil {
+		return nil, err
+	}
 	maxProfiles := input.MaxProfiles
 	if maxProfiles == 0 {
 		maxProfiles = DefaultMaxProfiles
@@ -259,10 +290,10 @@ func (s *GroupStore) Create(ctx context.Context, input CreateGroupInput) (*Group
 		INSERT INTO access_groups (
 			name, description, library_ids, max_playback_quality,
 			download_allowed, download_transcode_allowed, transcode_allowed, audio_transcode_allowed,
-			max_streams, max_transcodes, max_remote_stream_bitrate_kbps, max_local_stream_bitrate_kbps,
+			max_streams, max_transcodes, group_max_streams, group_max_transcodes, max_remote_stream_bitrate_kbps, max_local_stream_bitrate_kbps,
 			max_profiles, allowed_permissions, requests_allowed, is_default
 		)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
 		RETURNING id`,
 		name,
 		input.Description,
@@ -274,6 +305,8 @@ func (s *GroupStore) Create(ctx context.Context, input CreateGroupInput) (*Group
 		input.AudioTranscodeAllowed,
 		input.MaxStreams,
 		input.MaxTranscodes,
+		input.GroupMaxStreams,
+		input.GroupMaxTranscodes,
 		input.MaxRemoteStreamBitrateKbps,
 		input.MaxLocalStreamBitrateKbps,
 		maxProfiles,
@@ -372,6 +405,16 @@ func (s *GroupStore) UpdateConditional(ctx context.Context, id int64, input Upda
 		args = append(args, *input.MaxTranscodes)
 		arg++
 	}
+	if input.GroupMaxStreams != nil {
+		sets = append(sets, fmt.Sprintf("group_max_streams = $%d", arg))
+		args = append(args, *input.GroupMaxStreams)
+		arg++
+	}
+	if input.GroupMaxTranscodes != nil {
+		sets = append(sets, fmt.Sprintf("group_max_transcodes = $%d", arg))
+		args = append(args, *input.GroupMaxTranscodes)
+		arg++
+	}
 	if input.MaxRemoteStreamBitrateKbps != nil {
 		sets = append(sets, fmt.Sprintf("max_remote_stream_bitrate_kbps = $%d", arg))
 		args = append(args, *input.MaxRemoteStreamBitrateKbps)
@@ -418,6 +461,23 @@ func (s *GroupStore) UpdateConditional(ctx context.Context, id int64, input Upda
 	}
 	if len(sets) == 0 {
 		return currentGroup, nil
+	}
+	nextMaxStreams, nextMaxTranscodes := currentGroup.MaxStreams, currentGroup.MaxTranscodes
+	nextGroupMaxStreams, nextGroupMaxTranscodes := currentGroup.GroupMaxStreams, currentGroup.GroupMaxTranscodes
+	if input.MaxStreams != nil {
+		nextMaxStreams = *input.MaxStreams
+	}
+	if input.MaxTranscodes != nil {
+		nextMaxTranscodes = *input.MaxTranscodes
+	}
+	if input.GroupMaxStreams != nil {
+		nextGroupMaxStreams = *input.GroupMaxStreams
+	}
+	if input.GroupMaxTranscodes != nil {
+		nextGroupMaxTranscodes = *input.GroupMaxTranscodes
+	}
+	if err := ValidateGroupStreamPoolLimits(nextMaxStreams, nextMaxTranscodes, nextGroupMaxStreams, nextGroupMaxTranscodes); err != nil {
+		return nil, err
 	}
 	qualityChanged := input.MaxPlaybackQuality != nil && NormalizePlaybackQuality(currentGroup.MaxPlaybackQuality) != NormalizePlaybackQuality(*input.MaxPlaybackQuality)
 	var defaultAudits []*auditmutation.Entry
@@ -686,7 +746,7 @@ func QueueGroupPolicy(batch *pgx.Batch, userID int) func(pgx.BatchResults) (*Gro
 const groupPolicyForUserQuery = `
 		SELECT g.id, g.library_ids, g.max_playback_quality, g.download_allowed,
 			g.download_transcode_allowed, g.transcode_allowed, g.audio_transcode_allowed,
-			g.max_streams, g.max_transcodes, g.max_remote_stream_bitrate_kbps, g.max_local_stream_bitrate_kbps,
+			g.max_streams, g.max_transcodes, g.group_max_streams, g.group_max_transcodes, g.max_remote_stream_bitrate_kbps, g.max_local_stream_bitrate_kbps,
 			g.max_profiles, g.allowed_permissions, g.requests_allowed
 		FROM users u
 		JOIN access_groups g ON g.id = u.access_group_id
@@ -720,7 +780,7 @@ func GroupPolicyByName(ctx context.Context, db interface {
 	policy, err := scanGroupPolicy(db.QueryRow(ctx, `
 		SELECT g.id, g.library_ids, g.max_playback_quality, g.download_allowed,
 			g.download_transcode_allowed, g.transcode_allowed, g.audio_transcode_allowed,
-			g.max_streams, g.max_transcodes, g.max_remote_stream_bitrate_kbps, g.max_local_stream_bitrate_kbps,
+			g.max_streams, g.max_transcodes, g.group_max_streams, g.group_max_transcodes, g.max_remote_stream_bitrate_kbps, g.max_local_stream_bitrate_kbps,
 			g.max_profiles, g.allowed_permissions, g.requests_allowed
 		FROM access_groups g WHERE g.name = $1`, name))
 	if errors.Is(err, pgx.ErrNoRows) {

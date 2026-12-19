@@ -3,6 +3,7 @@ package handlers
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"strings"
 	"time"
@@ -43,7 +44,7 @@ func (h *AccessGroupHandler) CreateAdminAccessGroup(ctx context.Context, in acce
 	if h == nil || h.store == nil {
 		return nil, ErrAccessGroupUnavailable
 	}
-	update := access.UpdateGroupInput{Name: &in.Name, LibraryIDs: &in.LibraryIDs, MaxPlaybackQuality: &in.MaxPlaybackQuality, MaxStreams: &in.MaxStreams, MaxTranscodes: &in.MaxTranscodes, MaxRemoteStreamBitrateKbps: &in.MaxRemoteStreamBitrateKbps, MaxLocalStreamBitrateKbps: &in.MaxLocalStreamBitrateKbps, AllowedPermissions: &in.AllowedPermissions}
+	update := access.UpdateGroupInput{Name: &in.Name, LibraryIDs: &in.LibraryIDs, MaxPlaybackQuality: &in.MaxPlaybackQuality, MaxStreams: &in.MaxStreams, MaxTranscodes: &in.MaxTranscodes, GroupMaxStreams: &in.GroupMaxStreams, GroupMaxTranscodes: &in.GroupMaxTranscodes, MaxRemoteStreamBitrateKbps: &in.MaxRemoteStreamBitrateKbps, MaxLocalStreamBitrateKbps: &in.MaxLocalStreamBitrateKbps, AllowedPermissions: &in.AllowedPermissions}
 	if in.MaxProfiles != 0 {
 		update.MaxProfiles = &in.MaxProfiles
 	}
@@ -147,8 +148,18 @@ func normalizeAdminGroupInput(in *access.UpdateGroupInput) error {
 			}
 		}
 	}
-	if in.MaxStreams != nil && *in.MaxStreams < 0 || in.MaxTranscodes != nil && *in.MaxTranscodes < 0 || in.MaxRemoteStreamBitrateKbps != nil && *in.MaxRemoteStreamBitrateKbps < 0 || in.MaxLocalStreamBitrateKbps != nil && *in.MaxLocalStreamBitrateKbps < 0 {
+	if in.MaxStreams != nil && *in.MaxStreams < 0 || in.MaxTranscodes != nil && *in.MaxTranscodes < 0 || in.GroupMaxStreams != nil && *in.GroupMaxStreams < 0 || in.GroupMaxTranscodes != nil && *in.GroupMaxTranscodes < 0 || in.MaxRemoteStreamBitrateKbps != nil && *in.MaxRemoteStreamBitrateKbps < 0 || in.MaxLocalStreamBitrateKbps != nil && *in.MaxLocalStreamBitrateKbps < 0 {
 		return ErrInvalidAccessGroup
+	}
+	if in.MaxStreams != nil && in.GroupMaxStreams != nil {
+		if err := access.ValidateGroupStreamPoolLimits(*in.MaxStreams, 0, *in.GroupMaxStreams, 0); err != nil {
+			return fmt.Errorf("%w: %w", ErrInvalidAccessGroup, err)
+		}
+	}
+	if in.MaxTranscodes != nil && in.GroupMaxTranscodes != nil {
+		if err := access.ValidateGroupStreamPoolLimits(0, *in.MaxTranscodes, 0, *in.GroupMaxTranscodes); err != nil {
+			return fmt.Errorf("%w: %w", ErrInvalidAccessGroup, err)
+		}
 	}
 	if in.MaxProfiles != nil && *in.MaxProfiles < 1 {
 		return ErrInvalidAccessGroup

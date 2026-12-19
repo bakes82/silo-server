@@ -82,3 +82,53 @@ func TestCarrySmartRulesOnASchemaWithoutRuleFunctionsDB(t *testing.T) {
 		})
 	}
 }
+
+// TestCarryAuthorityOnASchemaWithoutGroupStreamPoolsDB verifies that
+// readAuthority and inviteeAccess succeed against a restored database taken
+// before group_max_streams / group_max_transcodes were added to access_groups.
+func TestCarryAuthorityOnASchemaWithoutGroupStreamPoolsDB(t *testing.T) {
+	pool, _ := testDB(t)
+	ctx := t.Context()
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	var groupID int64
+	if err := tx.QueryRow(ctx, `INSERT INTO access_groups (name, max_streams, group_max_streams, group_max_transcodes, configuration_revision)
+		VALUES ('old-schema-pool-test', 2, 0, 0, 1) RETURNING id`).Scan(&groupID); err != nil {
+		t.Fatal(err)
+	}
+	var userID int
+	if err := tx.QueryRow(ctx, `INSERT INTO users (username, email, password_hash, role, enabled, access_group_id)
+		VALUES ('old-schema-pool-user', 'old-schema-pool-user@example.com', 'hash', 'user', true, $1) RETURNING id`, groupID).Scan(&userID); err != nil {
+		t.Fatal(err)
+	}
+
+	// Simulate an unmigrated backup where the group pool columns do not exist.
+	if _, err := tx.Exec(ctx, `ALTER TABLE access_groups DROP COLUMN group_max_streams, DROP COLUMN group_max_transcodes`); err != nil {
+		t.Fatal(err)
+	}
+	authority, err := readAuthority(ctx, tx, []int{userID})
+	if err != nil {
+		t.Fatalf("readAuthority on schema without group pool columns: %v", err)
+	}
+	got := authority[userID].policy
+	if got.MaxStreams != 2 || got.GroupMaxStreams != 0 || got.GroupMaxTranscodes != 0 {
+		t.Fatalf("readAuthority policy = {MaxStreams:%d GroupMaxStreams:%d GroupMaxTranscodes:%d}, want {2 0 0}",
+			got.MaxStreams, got.GroupMaxStreams, got.GroupMaxTranscodes)
+	}
+	poolCols, err := accessGroupPoolCols(ctx, tx)
+	if err != nil {
+		t.Fatalf("accessGroupPoolCols: %v", err)
+	}
+	_, invitee, err := inviteeAccess(ctx, tx, inviteeGrant{role: "user", groupID: &groupID}, poolCols)
+	if err != nil {
+		t.Fatalf("inviteeAccess on schema without group pool columns: %v", err)
+	}
+	if invitee.MaxStreams != 2 || invitee.GroupMaxStreams != 0 || invitee.GroupMaxTranscodes != 0 {
+		t.Fatalf("inviteeAccess policy = {MaxStreams:%d GroupMaxStreams:%d GroupMaxTranscodes:%d}, want {2 0 0}",
+			invitee.MaxStreams, invitee.GroupMaxStreams, invitee.GroupMaxTranscodes)
+	}
+}

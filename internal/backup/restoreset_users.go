@@ -93,6 +93,8 @@ type GroupPolicy struct {
 	AudioTranscodeAllowed      bool     `json:"audio_transcode_allowed"`
 	MaxStreams                 int      `json:"max_streams"`
 	MaxTranscodes              int      `json:"max_transcodes"`
+	GroupMaxStreams            int      `json:"group_max_streams,omitempty"`
+	GroupMaxTranscodes         int      `json:"group_max_transcodes,omitempty"`
 	MaxRemoteStreamBitrateKbps int      `json:"max_remote_stream_bitrate_kbps"`
 	MaxLocalStreamBitrateKbps  int      `json:"max_local_stream_bitrate_kbps"`
 	MaxProfiles                int      `json:"max_profiles"`
@@ -111,6 +113,8 @@ type EffectivePolicy struct {
 	AudioTranscodeAllowed      bool     `json:"audio_transcode_allowed"`
 	MaxStreams                 int      `json:"max_streams"`
 	MaxTranscodes              int      `json:"max_transcodes"`
+	GroupMaxStreams            int      `json:"group_max_streams,omitempty"`
+	GroupMaxTranscodes         int      `json:"group_max_transcodes,omitempty"`
 	MaxRemoteStreamBitrateKbps int      `json:"max_remote_stream_bitrate_kbps"`
 	MaxLocalStreamBitrateKbps  int      `json:"max_local_stream_bitrate_kbps"`
 	MaxProfiles                int      `json:"max_profiles"`
@@ -343,7 +347,7 @@ func readBackupAccounts(ctx context.Context, tx pgx.Tx) ([]AccountEntry, error) 
 			u.max_transcodes, u.max_remote_stream_bitrate_kbps, u.max_local_stream_bitrate_kbps, u.transcode_allowed,
 			u.audio_transcode_allowed, u.max_profiles, u.download_allowed, u.download_transcode_allowed, u.requests_allowed,
 			g.name, g.library_ids, g.max_playback_quality, g.download_allowed, g.download_transcode_allowed, g.transcode_allowed,
-			g.audio_transcode_allowed, g.max_streams, g.max_transcodes, g.max_remote_stream_bitrate_kbps, g.max_local_stream_bitrate_kbps,
+			g.audio_transcode_allowed, g.max_streams, g.max_transcodes, g.group_max_streams, g.group_max_transcodes, g.max_remote_stream_bitrate_kbps, g.max_local_stream_bitrate_kbps,
 			g.max_profiles, g.allowed_permissions, g.requests_allowed
 		FROM users u LEFT JOIN access_groups g ON g.id = u.access_group_id
 		ORDER BY u.id`)
@@ -359,12 +363,12 @@ func readBackupAccounts(ctx context.Context, tx pgx.Tx) ([]AccountEntry, error) 
 		var gLibraries []int
 		var gPermissions []string
 		var gDownload, gDownloadTranscode, gTranscode, gAudio, gRequests *bool
-		var gStreams, gTranscodes, gRemote, gLocal, gProfiles *int
+		var gStreams, gTranscodes, gGroupStreams, gGroupTranscodes, gRemote, gLocal, gProfiles *int
 		if err := rows.Scan(&a.ID, &a.Username, &a.Email, &a.PasswordHash, &a.LocalPasswordLoginEnabled, &a.PasswordChangeRequired, &a.Enabled,
 			&a.Role, &a.Permissions, &p.LibraryIDs, &p.MaxPlaybackQuality, &p.MaxStreams, &p.MaxTranscodes, &p.MaxRemoteStreamBitrateKbps,
 			&p.MaxLocalStreamBitrateKbps, &p.TranscodeAllowed, &p.AudioTranscodeAllowed, &p.MaxProfiles, &p.DownloadAllowed,
 			&p.DownloadTranscodeAllowed, &p.RequestsAllowed,
-			&name, &gLibraries, &quality, &gDownload, &gDownloadTranscode, &gTranscode, &gAudio, &gStreams, &gTranscodes, &gRemote, &gLocal,
+			&name, &gLibraries, &quality, &gDownload, &gDownloadTranscode, &gTranscode, &gAudio, &gStreams, &gTranscodes, &gGroupStreams, &gGroupTranscodes, &gRemote, &gLocal,
 			&gProfiles, &gPermissions, &gRequests); err != nil {
 			return nil, err
 		}
@@ -377,8 +381,9 @@ func readBackupAccounts(ctx context.Context, tx pgx.Tx) ([]AccountEntry, error) 
 		if name != nil {
 			g := GroupPolicy{LibraryIDs: gLibraries, MaxPlaybackQuality: deref(quality), DownloadAllowed: deref(gDownload),
 				DownloadTranscodeAllowed: deref(gDownloadTranscode), TranscodeAllowed: deref(gTranscode), AudioTranscodeAllowed: deref(gAudio),
-				MaxStreams: deref(gStreams), MaxTranscodes: deref(gTranscodes), MaxRemoteStreamBitrateKbps: deref(gRemote),
-				MaxLocalStreamBitrateKbps: deref(gLocal), MaxProfiles: deref(gProfiles), AllowedPermissions: gPermissions, RequestsAllowed: deref(gRequests)}
+				MaxStreams: deref(gStreams), MaxTranscodes: deref(gTranscodes), GroupMaxStreams: deref(gGroupStreams), GroupMaxTranscodes: deref(gGroupTranscodes),
+				MaxRemoteStreamBitrateKbps: deref(gRemote),
+				MaxLocalStreamBitrateKbps:  deref(gLocal), MaxProfiles: deref(gProfiles), AllowedPermissions: gPermissions, RequestsAllowed: deref(gRequests)}
 			if a.Role != models.RoleAdmin {
 				a.Group = &GroupEntry{Name: *name, Policy: g}
 				gp := g.access()
@@ -413,7 +418,7 @@ func (a AccountEntry) user() *models.User {
 func (g GroupPolicy) access() access.GroupPolicy {
 	return access.GroupPolicy{LibraryIDs: g.LibraryIDs, MaxPlaybackQuality: g.MaxPlaybackQuality, DownloadAllowed: g.DownloadAllowed,
 		DownloadTranscodeAllowed: g.DownloadTranscodeAllowed, TranscodeAllowed: g.TranscodeAllowed, AudioTranscodeAllowed: g.AudioTranscodeAllowed,
-		MaxStreams: g.MaxStreams, MaxTranscodes: g.MaxTranscodes, MaxRemoteStreamBitrateKbps: g.MaxRemoteStreamBitrateKbps,
+		MaxStreams: g.MaxStreams, MaxTranscodes: g.MaxTranscodes, GroupMaxStreams: g.GroupMaxStreams, GroupMaxTranscodes: g.GroupMaxTranscodes, MaxRemoteStreamBitrateKbps: g.MaxRemoteStreamBitrateKbps,
 		MaxLocalStreamBitrateKbps: g.MaxLocalStreamBitrateKbps, MaxProfiles: g.MaxProfiles, AllowedPermissions: g.AllowedPermissions,
 		RequestsAllowed: g.RequestsAllowed}
 }
@@ -421,15 +426,17 @@ func (g GroupPolicy) access() access.GroupPolicy {
 func effectivePolicyOf(p access.EffectiveUserPolicy) EffectivePolicy {
 	return EffectivePolicy{LibraryIDs: p.LibraryIDs, MaxPlaybackQuality: p.MaxPlaybackQuality, DownloadAllowed: p.DownloadAllowed,
 		DownloadTranscodeAllowed: p.DownloadTranscodeAllowed, TranscodeAllowed: p.TranscodeAllowed, AudioTranscodeAllowed: p.AudioTranscodeAllowed,
-		MaxStreams: p.MaxStreams, MaxTranscodes: p.MaxTranscodes, MaxRemoteStreamBitrateKbps: p.MaxRemoteStreamBitrateKbps,
-		MaxLocalStreamBitrateKbps: p.MaxLocalStreamBitrateKbps, MaxProfiles: p.MaxProfiles, Permissions: p.Permissions, RequestsAllowed: p.RequestsAllowed}
+		MaxStreams: p.MaxStreams, MaxTranscodes: p.MaxTranscodes, GroupMaxStreams: p.GroupMaxStreams, GroupMaxTranscodes: p.GroupMaxTranscodes,
+		MaxRemoteStreamBitrateKbps: p.MaxRemoteStreamBitrateKbps,
+		MaxLocalStreamBitrateKbps:  p.MaxLocalStreamBitrateKbps, MaxProfiles: p.MaxProfiles, Permissions: p.Permissions, RequestsAllowed: p.RequestsAllowed}
 }
 
 func (p EffectivePolicy) access() access.EffectiveUserPolicy {
 	return access.EffectiveUserPolicy{LibraryIDs: p.LibraryIDs, MaxPlaybackQuality: p.MaxPlaybackQuality, DownloadAllowed: p.DownloadAllowed,
 		DownloadTranscodeAllowed: p.DownloadTranscodeAllowed, TranscodeAllowed: p.TranscodeAllowed, AudioTranscodeAllowed: p.AudioTranscodeAllowed,
-		MaxStreams: p.MaxStreams, MaxTranscodes: p.MaxTranscodes, MaxRemoteStreamBitrateKbps: p.MaxRemoteStreamBitrateKbps,
-		MaxLocalStreamBitrateKbps: p.MaxLocalStreamBitrateKbps, MaxProfiles: p.MaxProfiles, Permissions: p.Permissions, RequestsAllowed: p.RequestsAllowed}
+		MaxStreams: p.MaxStreams, MaxTranscodes: p.MaxTranscodes, GroupMaxStreams: p.GroupMaxStreams, GroupMaxTranscodes: p.GroupMaxTranscodes,
+		MaxRemoteStreamBitrateKbps: p.MaxRemoteStreamBitrateKbps,
+		MaxLocalStreamBitrateKbps:  p.MaxLocalStreamBitrateKbps, MaxProfiles: p.MaxProfiles, Permissions: p.Permissions, RequestsAllowed: p.RequestsAllowed}
 }
 
 // exportUser reads one account's profiles and every data type of each.

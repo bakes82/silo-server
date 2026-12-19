@@ -467,6 +467,101 @@ describe("AdminAccessGroups", () => {
       expect(putBody).toMatchObject({ max_remote_stream_bitrate_kbps: 500 });
     });
   });
+
+  it("shows and saves group-wide stream and transcode pool limits", async () => {
+    group = { ...GROUP, max_streams: 1, group_max_streams: 6, group_max_transcodes: 2 };
+    renderPage();
+    const card = await screen.findByRole("button", { name: /Kids/ });
+    expect(card).toHaveTextContent("1 stream / account");
+    expect(card).toHaveTextContent("6 group streams");
+    expect(card).toHaveTextContent("2 group transcodes");
+    expect(card).not.toHaveTextContent("Unlimited streams");
+
+    fireEvent.click(card);
+    const poolStreams = await screen.findByLabelText("Group max streams");
+    const poolTranscodes = screen.getByLabelText("Group max transcodes");
+    expect(poolStreams).toHaveValue(6);
+    expect(poolTranscodes).toHaveValue(2);
+
+    fireEvent.change(poolStreams, { target: { value: "10" } });
+    fireEvent.change(poolTranscodes, { target: { value: "3" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    await waitFor(() => {
+      expect(putBody).toMatchObject({ group_max_streams: 10, group_max_transcodes: 3 });
+    });
+  });
+
+  it("omits Unlimited streams pill when a group stream pool caps the group", async () => {
+    group = { ...GROUP, max_streams: 0, group_max_streams: 2 };
+    renderPage();
+    const card = await screen.findByRole("button", { name: /Kids/ });
+    expect(card).toHaveTextContent("2 group streams");
+    expect(card).not.toHaveTextContent("Unlimited streams");
+  });
+
+  it("blocks saving when per-account max exceeds group pool max and lets admin match it", async () => {
+    group = { ...GROUP, max_streams: 2, group_max_streams: 4 };
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: /Kids/ }));
+
+    const perAccount = await screen.findByLabelText("Max streams");
+    const groupPool = screen.getByLabelText("Group max streams");
+    const save = screen.getByRole("button", { name: "Save changes" });
+
+    fireEvent.change(groupPool, { target: { value: "2" } });
+    fireEvent.change(perAccount, { target: { value: "3" } });
+    expect(save).toBeDisabled();
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Max streams (3) cannot exceed Group max streams (2).",
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Match group limit" }));
+    expect(perAccount).toHaveValue(2);
+    expect(save).toBeEnabled();
+  });
+
+  it("opens the interactive stream pool simulator modal with current draft limits", async () => {
+    group = { ...GROUP, max_streams: 1, group_max_streams: 2, group_max_transcodes: 1 };
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: /Kids/ }));
+
+    fireEvent.click(await screen.findByRole("button", { name: "Simulate limits" }));
+    expect(await screen.findByRole("dialog")).toHaveTextContent("Simulate stream limits");
+
+    const [aliceDirect, bobDirect, carolDirect] = screen.getAllByRole("button", {
+      name: "+ Direct",
+    });
+    const [aliceTranscode, bobTranscode] = screen.getAllByRole("button", {
+      name: "+ Transcode",
+    });
+    expect(aliceDirect && bobDirect && carolDirect && aliceTranscode && bobTranscode).toBeTruthy();
+    // Alice starts 1 transcode (allowed), 2nd stream is denied by per-account cap (1).
+    fireEvent.click(aliceTranscode!);
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Allowed: Alice started a transcode stream.",
+    );
+    fireEvent.click(aliceDirect!);
+    expect(screen.getByRole("status")).toHaveTextContent("max_streams_exceeded");
+
+    // Bob's transcode is denied by group transcode cap (1/1), naming Bob.
+    fireEvent.click(bobTranscode!);
+    expect(screen.getByRole("status")).toHaveTextContent("Denied for Bob");
+    expect(screen.getByRole("status")).toHaveTextContent("group_max_transcodes_exceeded");
+
+    // Bob starts 1 direct stream (reaches group pool 2/2), Carol is denied by group pool cap.
+    fireEvent.click(bobDirect!);
+    fireEvent.click(carolDirect!);
+    expect(screen.getByRole("status")).toHaveTextContent("group_max_streams_exceeded");
+
+    // Stopping Alice's stream updates the status banner and frees a slot for Carol.
+    const [aliceStop] = screen.getAllByRole("button", { name: "Stop" });
+    fireEvent.click(aliceStop!);
+    expect(screen.getByRole("status")).toHaveTextContent("Stopped 1 stream for Alice.");
+    fireEvent.click(carolDirect!);
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Allowed: Carol started a direct play stream.",
+    );
+  });
 });
 
 /** The 412 a stale write gets; `headers` adds to the problem content type. */

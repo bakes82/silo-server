@@ -16,6 +16,7 @@ import (
 func TestAuthorityComparisonCoversEveryField(t *testing.T) {
 	ten, two := 10, 2
 	strictAccess := access.EffectiveUserPolicy{LibraryIDs: []int{1}, MaxPlaybackQuality: "720p", MaxStreams: 1, MaxTranscodes: 1,
+		GroupMaxStreams: 2, GroupMaxTranscodes: 1,
 		MaxRemoteStreamBitrateKbps: 1000, MaxLocalStreamBitrateKbps: 1000, MaxProfiles: 1, Permissions: []string{}}
 	accessWidenings := map[string]func(*access.EffectiveUserPolicy){
 		"LibraryIDs":                 func(p *access.EffectiveUserPolicy) { p.LibraryIDs = nil },
@@ -26,13 +27,20 @@ func TestAuthorityComparisonCoversEveryField(t *testing.T) {
 		"AudioTranscodeAllowed":      func(p *access.EffectiveUserPolicy) { p.AudioTranscodeAllowed = true },
 		"MaxStreams":                 func(p *access.EffectiveUserPolicy) { p.MaxStreams = 0 },
 		"MaxTranscodes":              func(p *access.EffectiveUserPolicy) { p.MaxTranscodes = 0 },
+		"GroupMaxStreams":            func(p *access.EffectiveUserPolicy) { p.GroupMaxStreams = 0 },
+		"GroupMaxTranscodes":         func(p *access.EffectiveUserPolicy) { p.GroupMaxTranscodes = 0 },
 		"MaxRemoteStreamBitrateKbps": func(p *access.EffectiveUserPolicy) { p.MaxRemoteStreamBitrateKbps = 0 },
 		"MaxLocalStreamBitrateKbps":  func(p *access.EffectiveUserPolicy) { p.MaxLocalStreamBitrateKbps = 0 },
 		"MaxProfiles":                func(p *access.EffectiveUserPolicy) { p.MaxProfiles = 5 },
 		"Permissions":                func(p *access.EffectiveUserPolicy) { p.Permissions = []string{"marker_edit"} },
 		"RequestsAllowed":            func(p *access.EffectiveUserPolicy) { p.RequestsAllowed = true },
 	}
+	// Group identity used for live pool counting, not an authority grant.
+	accessNotAuthority := map[string]bool{"AccessGroupID": true}
 	for _, f := range reflect.VisibleFields(reflect.TypeFor[access.EffectiveUserPolicy]()) {
+		if accessNotAuthority[f.Name] {
+			continue
+		}
 		widen, ok := accessWidenings[f.Name]
 		if !ok {
 			t.Errorf("access policy field %s has no widening case: add one, and compare it in access.WiderThan", f.Name)

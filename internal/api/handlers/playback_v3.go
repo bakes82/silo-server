@@ -8608,6 +8608,10 @@ func subtitleVariantIndexV3(file *models.MediaFile, language, title string, forc
 // succeeds. The same playback_attempt_id replays this stored terminal.
 func sessionStartErrorV3(err error) *transportErrorV3 {
 	switch {
+	case errors.Is(err, playback.ErrGroupTooManyStreams):
+		return &transportErrorV3{reason: "stream_limit_reached", message: "Your access group is already playing as many videos at once as it's allowed to. Wait for another stream in your group to stop, then try again.", retryable: true}
+	case errors.Is(err, playback.ErrGroupTooManyTranscodes):
+		return &transportErrorV3{reason: transcodeLimitReachedReasonV3, message: "This video needs to be converted to play on this device, but your access group is already converting as many videos as it's allowed to. Wait for another stream in your group to stop, then try again. Videos that don't need converting will still play.", retryable: true}
 	case errors.Is(err, playback.ErrTooManyStreams):
 		return &transportErrorV3{reason: "stream_limit_reached", message: "Your account is already playing as many videos at once as it's allowed to. Stop anything else playing or paused on your account, then try again.", retryable: true}
 	case errors.Is(err, playback.ErrTooManyTranscodes):

@@ -53,6 +53,8 @@ playback_admission_decision(i) := allow if {
 	transcode_allowed(i)
 	stream_limit_allows(i)
 	transcode_limit_allows(i)
+	group_stream_limit_allows(i)
+	group_transcode_limit_allows(i)
 } else := deny("audio transcoding disabled for user", "audio_transcoding_disabled") if {
 	requested_action(i) == "audio_transcode"
 	not transcode_allowed(i)
@@ -60,7 +62,11 @@ playback_admission_decision(i) := allow if {
 	not transcode_allowed(i)
 } else := deny("max streams exceeded", "max_streams_exceeded") if {
 	not stream_limit_allows(i)
-} else := deny("max transcodes exceeded", "max_transcodes_exceeded")
+} else := deny("max transcodes exceeded", "max_transcodes_exceeded") if {
+	not transcode_limit_allows(i)
+} else := deny("access group max streams exceeded", "group_max_streams_exceeded") if {
+	not group_stream_limit_allows(i)
+} else := deny("access group max transcodes exceeded", "group_max_transcodes_exceeded")
 
 download_base_allowed(i) if {
 	downloads_enabled(i)
@@ -100,6 +106,20 @@ transcode_limit_allows(i) if {
 	max_transcodes(i) == 0
 } else if {
 	current_active_transcodes(i) < max_transcodes(i)
+}
+
+group_stream_limit_allows(i) if {
+	group_max_streams(i) == 0
+} else if {
+	current_group_active_streams(i) < group_max_streams(i)
+}
+
+group_transcode_limit_allows(i) if {
+	requested_action(i) != "transcode"
+} else if {
+	group_max_transcodes(i) == 0
+} else if {
+	current_group_active_transcodes(i) < group_max_transcodes(i)
 }
 
 action(i) := object.get(i, "action", "")
@@ -142,9 +162,17 @@ current_active_streams(i) := object.get(i, "current_active_streams", 0)
 
 current_active_transcodes(i) := object.get(i, "current_active_transcodes", 0)
 
+current_group_active_streams(i) := object.get(i, "current_group_active_streams", 0)
+
+current_group_active_transcodes(i) := object.get(i, "current_group_active_transcodes", 0)
+
 max_streams(i) := object.get(i, "max_streams", 0)
 
 max_transcodes(i) := object.get(i, "max_transcodes", 0)
+
+group_max_streams(i) := object.get(i, "group_max_streams", 0)
+
+group_max_transcodes(i) := object.get(i, "group_max_transcodes", 0)
 
 requested_action(i) := object.get(i, "requested_action", "")
 

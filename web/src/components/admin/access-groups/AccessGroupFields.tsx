@@ -80,9 +80,11 @@ interface LimitFieldProps {
   hint: string;
   value: number;
   onChange: (value: number) => void;
+  max?: number;
+  invalid?: boolean;
 }
 
-export function LimitField({ id, label, hint, value, onChange }: LimitFieldProps) {
+export function LimitField({ id, label, hint, value, onChange, max, invalid }: LimitFieldProps) {
   return (
     <div className="space-y-2">
       <div className="flex items-baseline justify-between">
@@ -93,6 +95,8 @@ export function LimitField({ id, label, hint, value, onChange }: LimitFieldProps
         id={id}
         type="number"
         min={0}
+        max={max}
+        aria-invalid={invalid || undefined}
         value={value}
         onChange={(event) => {
           const raw = event.target.value;

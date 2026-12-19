@@ -30,6 +30,7 @@ const (
 type Session struct {
 	ID                   string
 	UserID               int
+	AccessGroupID        int64
 	ProfileID            string
 	MediaFileID          int
 	RequestedMediaFileID int
@@ -434,10 +435,13 @@ type SessionManager struct {
 	transportStops map[string]map[chan struct{}]struct{}
 }
 
-// SessionLimits stores per-user admission limits. Zero values mean unlimited.
+// SessionLimits stores per-user and access-group admission limits. Zero values mean unlimited.
 type SessionLimits struct {
 	MaxStreams               int
 	MaxTranscodes            int
+	AccessGroupID            int64
+	GroupMaxStreams          int
+	GroupMaxTranscodes       int
 	TranscodingDisabled      bool
 	AudioTranscodingDisabled bool
 }
@@ -448,13 +452,15 @@ type SessionLimitProvider func(ctx context.Context, userID int) (SessionLimits, 
 // AdmissionRequest is the fact set passed to an optional policy admission
 // decider. Counts are computed by SessionManager from live in-memory sessions.
 type AdmissionRequest struct {
-	UserID                  int
-	Limits                  SessionLimits
-	CurrentActiveStreams    int
-	CurrentActiveTranscodes int
-	RequestedMethod         PlayMethod
-	RequiresVideoTranscode  bool
-	RequiresAudioTranscode  bool
+	UserID                       int
+	Limits                       SessionLimits
+	CurrentActiveStreams         int
+	CurrentActiveTranscodes      int
+	CurrentGroupActiveStreams    int
+	CurrentGroupActiveTranscodes int
+	RequestedMethod              PlayMethod
+	RequiresVideoTranscode       bool
+	RequiresAudioTranscode       bool
 }
 
 // AdmissionDecision is the result of an optional policy admission decision.
@@ -471,10 +477,12 @@ type AdmissionDecision struct {
 // (policy's adapters import playback), so the shared values are pinned by
 // tests on both sides.
 const (
-	AdmissionReasonMaxStreamsExceeded       = "max_streams_exceeded"
-	AdmissionReasonMaxTranscodesExceeded    = "max_transcodes_exceeded"
-	AdmissionReasonTranscodingDisabled      = "transcoding_disabled"
-	AdmissionReasonAudioTranscodingDisabled = "audio_transcoding_disabled"
+	AdmissionReasonMaxStreamsExceeded         = "max_streams_exceeded"
+	AdmissionReasonMaxTranscodesExceeded      = "max_transcodes_exceeded"
+	AdmissionReasonGroupMaxStreamsExceeded    = "group_max_streams_exceeded"
+	AdmissionReasonGroupMaxTranscodesExceeded = "group_max_transcodes_exceeded"
+	AdmissionReasonTranscodingDisabled        = "transcoding_disabled"
+	AdmissionReasonAudioTranscodingDisabled   = "audio_transcoding_disabled"
 )
 
 // AdmissionDecider can replace SessionManager's inline limit comparison while
@@ -676,7 +684,11 @@ func (m *SessionManager) StartSessionWithFilesContext(
 		return nil, err
 	}
 
-	for {
+	const maxAdmissionRetries = 16
+	for attempt := 0; attempt < maxAdmissionRetries; attempt++ {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		m.mu.Lock()
 		decider := m.admissionDecider
 		if decider == nil {
@@ -685,22 +697,27 @@ func (m *SessionManager) StartSessionWithFilesContext(
 				return nil, err
 			}
 			s := newSession(ctx, userID, profileID, effectiveFileID, requestedFileID, method, transcodeAudio)
+			s.AccessGroupID = limits.AccessGroupID
 			m.sessions[s.ID] = s
 			m.mu.Unlock()
 			return s, nil
 		}
 		activeStreams := m.activeCountLocked(userID)
 		activeTranscodes := m.transcodeCountLocked(userID)
+		groupStreams := m.groupActiveCountExcludingLocked(limits.AccessGroupID, "")
+		groupTranscodes := m.groupTranscodeCountExcludingLocked(limits.AccessGroupID, "")
 		m.mu.Unlock()
 
 		decision, err := decider(ctx, AdmissionRequest{
-			UserID:                  userID,
-			Limits:                  limits,
-			CurrentActiveStreams:    activeStreams,
-			CurrentActiveTranscodes: activeTranscodes,
-			RequestedMethod:         method,
-			RequiresVideoTranscode:  method == PlayTranscode,
-			RequiresAudioTranscode:  transcodeAudio,
+			UserID:                       userID,
+			Limits:                       limits,
+			CurrentActiveStreams:         activeStreams,
+			CurrentActiveTranscodes:      activeTranscodes,
+			CurrentGroupActiveStreams:    groupStreams,
+			CurrentGroupActiveTranscodes: groupTranscodes,
+			RequestedMethod:              method,
+			RequiresVideoTranscode:       method == PlayTranscode,
+			RequiresAudioTranscode:       transcodeAudio,
 		})
 		if err != nil {
 			// Fail closed, but make an engine outage distinguishable from a
@@ -714,15 +731,22 @@ func (m *SessionManager) StartSessionWithFilesContext(
 		}
 
 		m.mu.Lock()
-		if activeStreams != m.activeCountLocked(userID) || activeTranscodes != m.transcodeCountLocked(userID) {
+		groupStreamsChanged := limits.GroupMaxStreams > 0 && groupStreams != m.groupActiveCountExcludingLocked(limits.AccessGroupID, "")
+		groupTranscodesChanged := limits.GroupMaxTranscodes > 0 && groupTranscodes != m.groupTranscodeCountExcludingLocked(limits.AccessGroupID, "")
+		if activeStreams != m.activeCountLocked(userID) ||
+			activeTranscodes != m.transcodeCountLocked(userID) ||
+			groupStreamsChanged ||
+			groupTranscodesChanged {
 			m.mu.Unlock()
 			continue
 		}
 		s := newSession(ctx, userID, profileID, effectiveFileID, requestedFileID, method, transcodeAudio)
+		s.AccessGroupID = limits.AccessGroupID
 		m.sessions[s.ID] = s
 		m.mu.Unlock()
 		return s, nil
 	}
+	return nil, ErrPlaybackNotAllowed
 }
 
 func (m *SessionManager) inlineAdmissionErrorLocked(userID int, method PlayMethod, transcodeAudio bool, limits SessionLimits) error {
@@ -736,6 +760,12 @@ func (m *SessionManager) inlineAdmissionErrorLocked(userID int, method PlayMetho
 
 	if method == PlayTranscode && limits.MaxTranscodes > 0 && m.transcodeCountLocked(userID) >= limits.MaxTranscodes {
 		return ErrTooManyTranscodes
+	}
+	if limits.GroupMaxStreams > 0 && m.groupActiveCountExcludingLocked(limits.AccessGroupID, "") >= limits.GroupMaxStreams {
+		return ErrGroupTooManyStreams
+	}
+	if method == PlayTranscode && limits.GroupMaxTranscodes > 0 && m.groupTranscodeCountExcludingLocked(limits.AccessGroupID, "") >= limits.GroupMaxTranscodes {
+		return ErrGroupTooManyTranscodes
 	}
 	return nil
 }
@@ -796,6 +826,10 @@ func admissionDenyError(reasonCode string) error {
 		return ErrTooManyStreams
 	case AdmissionReasonMaxTranscodesExceeded:
 		return ErrTooManyTranscodes
+	case AdmissionReasonGroupMaxStreamsExceeded:
+		return ErrGroupTooManyStreams
+	case AdmissionReasonGroupMaxTranscodesExceeded:
+		return ErrGroupTooManyTranscodes
 	case AdmissionReasonTranscodingDisabled:
 		return ErrTranscodingDisabled
 	case AdmissionReasonAudioTranscodingDisabled:
@@ -874,7 +908,15 @@ func (m *SessionManager) RegisterReconstructedWithLimits(ctx context.Context, s 
 		m.transcodeCountLocked(s.UserID) >= limits.MaxTranscodes {
 		return nil, ErrTooManyTranscodes
 	}
+	if limits.GroupMaxStreams > 0 && m.groupActiveCountExcludingLocked(limits.AccessGroupID, "") >= limits.GroupMaxStreams {
+		return nil, ErrGroupTooManyStreams
+	}
+	if s.PlayMethod == PlayTranscode && limits.GroupMaxTranscodes > 0 &&
+		m.groupTranscodeCountExcludingLocked(limits.AccessGroupID, "") >= limits.GroupMaxTranscodes {
+		return nil, ErrGroupTooManyTranscodes
+	}
 
+	s.AccessGroupID = limits.AccessGroupID
 	m.registerRebuiltLocked(s)
 	return s, nil
 }
@@ -1012,14 +1054,6 @@ func (m *SessionManager) CheckReplacementAllowed(ctx context.Context, sessionID 
 			return ErrSessionNotFound
 		}
 		userID := current.UserID
-		currentMethod := current.PlayMethod
-		// Exclude the replaced session from both counts instead of decrementing
-		// the totals: a failed session idle past the liveness grace is already
-		// absent from the count, and a blind decrement would free a slot that
-		// belongs to another live session.
-		otherStreams := m.activeCountExcludingLocked(userID, sessionID)
-		otherTranscodes := m.transcodeCountExcludingLocked(userID, sessionID)
-		decider := m.admissionDecider
 		m.mu.Unlock()
 
 		limits, err := m.limitsForUser(ctx, userID)
@@ -1029,23 +1063,50 @@ func (m *SessionManager) CheckReplacementAllowed(ctx context.Context, sessionID 
 		if err := transcodingDisabledError(method == PlayTranscode, transcodeAudio, limits); err != nil {
 			return err
 		}
+
+		m.mu.Lock()
+		current, ok = m.sessions[sessionID]
+		if !ok {
+			m.mu.Unlock()
+			return ErrSessionNotFound
+		}
+		currentMethod := current.PlayMethod
+		// Exclude the replaced session from both counts instead of decrementing
+		// the totals: a failed session idle past the liveness grace is already
+		// absent from the count, and a blind decrement would free a slot that
+		// belongs to another live session.
+		otherStreams := m.activeCountExcludingLocked(userID, sessionID)
+		otherTranscodes := m.transcodeCountExcludingLocked(userID, sessionID)
+		otherGroupStreams := m.groupActiveCountExcludingLocked(limits.AccessGroupID, sessionID)
+		otherGroupTranscodes := m.groupTranscodeCountExcludingLocked(limits.AccessGroupID, sessionID)
+		decider := m.admissionDecider
 		if decider == nil {
-			m.mu.Lock()
-			stillCurrent, stillExists := m.sessions[sessionID]
-			countsStable := stillExists && stillCurrent.PlayMethod == currentMethod && otherStreams == m.activeCountExcludingLocked(userID, sessionID) && otherTranscodes == m.transcodeCountExcludingLocked(userID, sessionID)
-			if !countsStable {
-				m.mu.Unlock()
-				continue
-			}
 			if limits.MaxTranscodes > 0 && method == PlayTranscode && otherTranscodes >= limits.MaxTranscodes {
 				m.mu.Unlock()
 				return ErrTooManyTranscodes
 			}
-			stillCurrent.replacementPlayMethod = method
+			if limits.GroupMaxTranscodes > 0 && method == PlayTranscode && otherGroupTranscodes >= limits.GroupMaxTranscodes {
+				m.mu.Unlock()
+				return ErrGroupTooManyTranscodes
+			}
+			current.AccessGroupID = limits.AccessGroupID
+			current.replacementPlayMethod = method
 			m.mu.Unlock()
 			return nil
 		}
-		decision, err := decider(ctx, AdmissionRequest{UserID: userID, Limits: limits, CurrentActiveStreams: otherStreams, CurrentActiveTranscodes: otherTranscodes, RequestedMethod: method, RequiresVideoTranscode: method == PlayTranscode, RequiresAudioTranscode: transcodeAudio})
+		m.mu.Unlock()
+
+		decision, err := decider(ctx, AdmissionRequest{
+			UserID:                       userID,
+			Limits:                       limits,
+			CurrentActiveStreams:         otherStreams,
+			CurrentActiveTranscodes:      otherTranscodes,
+			CurrentGroupActiveStreams:    otherGroupStreams,
+			CurrentGroupActiveTranscodes: otherGroupTranscodes,
+			RequestedMethod:              method,
+			RequiresVideoTranscode:       method == PlayTranscode,
+			RequiresAudioTranscode:       transcodeAudio,
+		})
 		if err != nil {
 			// Fail closed, but make an engine outage distinguishable from a
 			// genuine concurrency-limit denial in the logs.
@@ -1058,8 +1119,16 @@ func (m *SessionManager) CheckReplacementAllowed(ctx context.Context, sessionID 
 		}
 		m.mu.Lock()
 		stillCurrent, stillExists := m.sessions[sessionID]
-		countsStable := stillExists && stillCurrent.PlayMethod == currentMethod && otherStreams == m.activeCountExcludingLocked(userID, sessionID) && otherTranscodes == m.transcodeCountExcludingLocked(userID, sessionID)
+		groupStreamsStable := limits.GroupMaxStreams <= 0 || otherGroupStreams == m.groupActiveCountExcludingLocked(limits.AccessGroupID, sessionID)
+		groupTranscodesStable := limits.GroupMaxTranscodes <= 0 || otherGroupTranscodes == m.groupTranscodeCountExcludingLocked(limits.AccessGroupID, sessionID)
+		countsStable := stillExists &&
+			stillCurrent.PlayMethod == currentMethod &&
+			otherStreams == m.activeCountExcludingLocked(userID, sessionID) &&
+			otherTranscodes == m.transcodeCountExcludingLocked(userID, sessionID) &&
+			groupStreamsStable &&
+			groupTranscodesStable
 		if countsStable {
+			stillCurrent.AccessGroupID = limits.AccessGroupID
 			stillCurrent.replacementPlayMethod = method
 			m.mu.Unlock()
 			return nil
@@ -2285,6 +2354,40 @@ func (m *SessionManager) transcodeCountExcludingLocked(userID int, excludeSessio
 			continue
 		}
 		if s.UserID == userID && (s.PlayMethod == PlayTranscode || s.replacementPlayMethod == PlayTranscode) && m.countsTowardLimitsLocked(s, now, noPausedSlotCap) {
+			count++
+		}
+	}
+	return count
+}
+
+func (m *SessionManager) groupActiveCountExcludingLocked(groupID int64, excludeSessionID string) int {
+	if groupID <= 0 {
+		return 0
+	}
+	now := time.Now()
+	count := 0
+	for _, s := range m.sessions {
+		if excludeSessionID != "" && s.ID == excludeSessionID {
+			continue
+		}
+		if s.AccessGroupID == groupID && m.countsTowardLimitsLocked(s, now, PausedStreamSlotGrace) {
+			count++
+		}
+	}
+	return count
+}
+
+func (m *SessionManager) groupTranscodeCountExcludingLocked(groupID int64, excludeSessionID string) int {
+	if groupID <= 0 {
+		return 0
+	}
+	now := time.Now()
+	count := 0
+	for _, s := range m.sessions {
+		if excludeSessionID != "" && s.ID == excludeSessionID {
+			continue
+		}
+		if s.AccessGroupID == groupID && (s.PlayMethod == PlayTranscode || s.replacementPlayMethod == PlayTranscode) && m.countsTowardLimitsLocked(s, now, noPausedSlotCap) {
 			count++
 		}
 	}

@@ -152,6 +152,8 @@ const (
 	ReasonCodeContentRatingExceeded        = "content_rating_exceeded"
 	ReasonCodeMaxStreamsExceeded           = "max_streams_exceeded"
 	ReasonCodeMaxTranscodesExceeded        = "max_transcodes_exceeded"
+	ReasonCodeGroupMaxStreamsExceeded      = "group_max_streams_exceeded"
+	ReasonCodeGroupMaxTranscodesExceeded   = "group_max_transcodes_exceeded"
 	ReasonCodeTranscodingDisabled          = "transcoding_disabled"
 	ReasonCodeAudioTranscodingDisabled     = "audio_transcoding_disabled"
 )
@@ -170,6 +172,8 @@ type ActionInput struct {
 	DownloadTranscodeAllowed bool   `json:"download_transcode_allowed"`
 	MaxStreams               int    `json:"max_streams"`
 	MaxTranscodes            int    `json:"max_transcodes"`
+	GroupMaxStreams          int    `json:"group_max_streams,omitempty"`
+	GroupMaxTranscodes       int    `json:"group_max_transcodes,omitempty"`
 	TranscodeAllowed         bool   `json:"transcode_allowed"`
 	AudioTranscodeAllowed    bool   `json:"audio_transcode_allowed"`
 
@@ -177,9 +181,11 @@ type ActionInput struct {
 	TranscodeEnabled   bool `json:"transcode_enabled"`
 	ArtifactsAvailable bool `json:"artifacts_available"`
 
-	CurrentActiveStreams    int    `json:"current_active_streams"`
-	CurrentActiveTranscodes int    `json:"current_active_transcodes"`
-	RequestedAction         string `json:"requested_action"`
+	CurrentActiveStreams         int    `json:"current_active_streams"`
+	CurrentActiveTranscodes      int    `json:"current_active_transcodes"`
+	CurrentGroupActiveStreams    int    `json:"current_group_active_streams,omitempty"`
+	CurrentGroupActiveTranscodes int    `json:"current_group_active_transcodes,omitempty"`
+	RequestedAction              string `json:"requested_action"`
 
 	// FileQuality is supplied only when the source resolution is what gets
 	// served: direct-original and remux downloads. Capped transcode checks and

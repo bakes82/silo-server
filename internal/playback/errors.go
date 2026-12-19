@@ -7,9 +7,15 @@ import (
 
 // Sentinel errors for playback operations.
 var (
-	ErrSessionNotFound          = errors.New("playback session not found")
-	ErrTooManyStreams           = errors.New("too many concurrent streams")
-	ErrTooManyTranscodes        = errors.New("too many concurrent transcodes")
+	ErrSessionNotFound   = errors.New("playback session not found")
+	ErrTooManyStreams    = errors.New("too many concurrent streams")
+	ErrTooManyTranscodes = errors.New("too many concurrent transcodes")
+	// ErrGroupTooManyStreams and ErrGroupTooManyTranscodes wrap the per-user
+	// sentinels so compat/transcode callers that inspect ErrTooManyStreams or
+	// ErrTooManyTranscodes keep treating group pool denials as concurrency-cap
+	// refusals, while v3 playback can distinguish the viewer message.
+	ErrGroupTooManyStreams      = fmt.Errorf("access group: %w", ErrTooManyStreams)
+	ErrGroupTooManyTranscodes   = fmt.Errorf("access group: %w", ErrTooManyTranscodes)
 	ErrTranscodingDisabled      = errors.New("transcoding is disabled for this user")
 	ErrAudioTranscodingDisabled = errors.New("audio transcoding is disabled for this user")
 	// ErrPlaybackNotAllowed is the generic policy admission denial: a denial

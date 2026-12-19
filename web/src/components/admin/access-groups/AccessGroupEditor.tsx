@@ -74,10 +74,12 @@ import {
 } from "@/lib/playback-quality";
 
 import { sameGroupBody, singleLine, storedGroupBody } from "./accessGroupDraft";
-import { LimitField, StreamBitrateLimitField, ToggleRow } from "./AccessGroupFields";
+import { StreamBitrateLimitField, ToggleRow } from "./AccessGroupFields";
 import { AccessGroupMembers } from "./AccessGroupMembers";
 import { AccessGroupPermissionsSection } from "./AccessGroupPermissionsSection";
 import { AccessGroupSaveBar } from "./AccessGroupSaveBar";
+import { AccessGroupStreamsSection } from "./AccessGroupStreamsSection";
+import { StreamPoolSimulatorDialog } from "./StreamPoolSimulatorDialog";
 
 // Tailwind's lg breakpoint: the editor's bottom button row from here up, the
 // pinned save bar below. Tests have no matchMedia and get the button row.
@@ -167,6 +169,12 @@ export function AccessGroupEditor({
   const [audioTranscodeAllowed, setAudioTranscodeAllowed] = useState(group.audio_transcode_allowed);
   const [maxStreams, setMaxStreams] = useState(group.max_streams);
   const [maxTranscodes, setMaxTranscodes] = useState(group.max_transcodes);
+  const [groupMaxStreams, setGroupMaxStreams] = useState(group.group_max_streams);
+  const [groupMaxTranscodes, setGroupMaxTranscodes] = useState(group.group_max_transcodes);
+  const [simulatorOpen, setSimulatorOpen] = useState(false);
+  const streamsExceedGroup = groupMaxStreams > 0 && maxStreams > groupMaxStreams;
+  const transcodesExceedGroup = groupMaxTranscodes > 0 && maxTranscodes > groupMaxTranscodes;
+  const streamPoolsValid = !streamsExceedGroup && !transcodesExceedGroup;
   // null while a custom bitrate box holds no valid value; Save stays disabled.
   const [maxRemoteStreamBitrateKbps, setMaxRemoteStreamBitrateKbps] = useState<number | null>(
     group.max_remote_stream_bitrate_kbps,
@@ -216,7 +224,8 @@ export function AccessGroupEditor({
   const draftBody: AccessGroupInput | null =
     maxRemoteStreamBitrateKbps === null ||
     maxLocalStreamBitrateKbps === null ||
-    maxProfiles === null
+    maxProfiles === null ||
+    !streamPoolsValid
       ? null
       : {
           name: name.trim(),
@@ -231,6 +240,8 @@ export function AccessGroupEditor({
           audio_transcode_allowed: audioTranscodeAllowed,
           max_streams: maxStreams,
           max_transcodes: maxTranscodes,
+          group_max_streams: groupMaxStreams,
+          group_max_transcodes: groupMaxTranscodes,
           max_remote_stream_bitrate_kbps: maxRemoteStreamBitrateKbps,
           max_local_stream_bitrate_kbps: maxLocalStreamBitrateKbps,
           max_profiles: maxProfiles,
@@ -302,6 +313,8 @@ export function AccessGroupEditor({
     setAudioTranscodeAllowed(group.audio_transcode_allowed);
     setMaxStreams(group.max_streams);
     setMaxTranscodes(group.max_transcodes);
+    setGroupMaxStreams(group.group_max_streams);
+    setGroupMaxTranscodes(group.group_max_transcodes);
     setMaxRemoteStreamBitrateKbps(group.max_remote_stream_bitrate_kbps);
     setMaxLocalStreamBitrateKbps(group.max_local_stream_bitrate_kbps);
     setMaxProfilesText(String(group.max_profiles));
@@ -341,6 +354,7 @@ export function AccessGroupEditor({
     reloading ||
     !bitrateLimitsValid ||
     maxProfiles === null ||
+    !streamPoolsValid ||
     limitBlocksSave;
   const saveLabel = saving
     ? t("web.admin.access.groups.saving")
@@ -631,37 +645,23 @@ export function AccessGroupEditor({
           {!barVisible && limitMessages}
         </section>
 
-        <section className="surface-panel space-y-4 rounded-2xl border-0 p-5">
-          <h2 className="text-sm font-semibold">{t("web.admin.access.groups.streams.heading")}</h2>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <LimitField
-              id="group-streams"
-              label={t("web.admin.access.groups.streams.max")}
-              hint={t("web.admin.access.groups.streams.zeroUnlimited")}
-              value={maxStreams}
-              onChange={setMaxStreams}
-            />
-            <LimitField
-              id="group-transcodes"
-              label={t("web.admin.access.groups.streams.maxTranscodes")}
-              hint={t("web.admin.access.groups.streams.zeroUnlimited")}
-              value={maxTranscodes}
-              onChange={setMaxTranscodes}
-            />
-          </div>
-          <ToggleRow
-            label={t("web.admin.access.groups.streams.videoTranscode")}
-            description={t("web.admin.access.groups.streams.videoTranscodeDescription")}
-            checked={videoTranscodeAllowed}
-            onCheckedChange={setVideoTranscodeAllowed}
-          />
-          <ToggleRow
-            label={t("web.admin.access.groups.streams.audioTranscode")}
-            description={t("web.admin.access.groups.streams.audioTranscodeDescription")}
-            checked={audioTranscodeAllowed}
-            onCheckedChange={setAudioTranscodeAllowed}
-          />
-        </section>
+        <AccessGroupStreamsSection
+          maxStreams={maxStreams}
+          maxTranscodes={maxTranscodes}
+          groupMaxStreams={groupMaxStreams}
+          groupMaxTranscodes={groupMaxTranscodes}
+          videoTranscodeAllowed={videoTranscodeAllowed}
+          audioTranscodeAllowed={audioTranscodeAllowed}
+          streamsExceedGroup={streamsExceedGroup}
+          transcodesExceedGroup={transcodesExceedGroup}
+          onMaxStreamsChange={setMaxStreams}
+          onMaxTranscodesChange={setMaxTranscodes}
+          onGroupMaxStreamsChange={setGroupMaxStreams}
+          onGroupMaxTranscodesChange={setGroupMaxTranscodes}
+          onVideoTranscodeAllowedChange={setVideoTranscodeAllowed}
+          onAudioTranscodeAllowedChange={setAudioTranscodeAllowed}
+          onOpenSimulator={() => setSimulatorOpen(true)}
+        />
 
         <section className="surface-panel space-y-2 rounded-2xl border-0 p-5">
           <h2 className="text-sm font-semibold">{t("web.admin.access.groups.profiles.heading")}</h2>
@@ -740,6 +740,16 @@ export function AccessGroupEditor({
             }
           />
         )}
+
+        <StreamPoolSimulatorDialog
+          open={simulatorOpen}
+          onOpenChange={setSimulatorOpen}
+          maxStreams={maxStreams}
+          maxTranscodes={maxTranscodes}
+          groupMaxStreams={groupMaxStreams}
+          groupMaxTranscodes={groupMaxTranscodes}
+          transcodeAllowed={videoTranscodeAllowed}
+        />
 
         <AlertDialog
           open={confirmDelete}

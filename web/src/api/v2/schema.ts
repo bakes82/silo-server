@@ -16886,6 +16886,16 @@ export interface components {
       download_allowed: boolean;
       download_transcode_allowed: boolean;
       /**
+       * Format: int64
+       * @description Shared concurrent stream cap across all members in this group; 0 or absent means unlimited
+       */
+      group_max_streams?: number;
+      /**
+       * Format: int64
+       * @description Shared concurrent video transcode cap across all members in this group; 0 or absent means unlimited
+       */
+      group_max_transcodes?: number;
+      /**
        * @description Opaque identifier
        * @example 1
        */
@@ -16927,6 +16937,16 @@ export interface components {
       description?: string;
       download_allowed?: boolean;
       download_transcode_allowed?: boolean;
+      /**
+       * Format: int64
+       * @description Shared concurrent stream cap across all members in this group; 0 means unlimited
+       */
+      group_max_streams?: number;
+      /**
+       * Format: int64
+       * @description Shared concurrent video transcode cap across all members in this group; 0 means unlimited
+       */
+      group_max_transcodes?: number;
       is_default?: boolean;
       library_ids?: string[] | null;
       /** Format: int64 */
@@ -16958,6 +16978,16 @@ export interface components {
       description: string;
       download_allowed: boolean;
       download_transcode_allowed: boolean;
+      /**
+       * Format: int64
+       * @description Shared concurrent stream cap across all members in this group; 0 or absent means unlimited
+       */
+      group_max_streams?: number;
+      /**
+       * Format: int64
+       * @description Shared concurrent video transcode cap across all members in this group; 0 or absent means unlimited
+       */
+      group_max_transcodes?: number;
       /**
        * @description Opaque identifier
        * @example 1
@@ -18536,6 +18566,8 @@ export interface components {
         | "max_playback_quality"
         | "max_streams"
         | "max_transcodes"
+        | "group_max_streams"
+        | "group_max_transcodes"
         | "max_remote_stream_bitrate_kbps"
         | "max_local_stream_bitrate_kbps"
         | "max_profiles"

@@ -27,6 +27,8 @@ export const GROUP = {
   audio_transcode_allowed: true,
   max_streams: 1,
   max_transcodes: 0,
+  group_max_streams: 0,
+  group_max_transcodes: 0,
   max_remote_stream_bitrate_kbps: 0,
   max_local_stream_bitrate_kbps: 0,
   max_profiles: 5,

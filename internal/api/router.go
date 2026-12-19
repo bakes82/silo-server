@@ -890,6 +890,9 @@ func newChiRouter(deps Dependencies) chi.Router {
 				return playback.SessionLimits{
 					MaxStreams:               effective.MaxStreams,
 					MaxTranscodes:            effective.MaxTranscodes,
+					AccessGroupID:            effective.AccessGroupID,
+					GroupMaxStreams:          effective.GroupMaxStreams,
+					GroupMaxTranscodes:       effective.GroupMaxTranscodes,
 					TranscodingDisabled:      !effective.TranscodeAllowed,
 					AudioTranscodingDisabled: !effective.AudioTranscodeAllowed,
 				}, nil
@@ -905,6 +908,9 @@ func newChiRouter(deps Dependencies) chi.Router {
 			return playback.SessionLimits{
 				MaxStreams:               effective.MaxStreams,
 				MaxTranscodes:            effective.MaxTranscodes,
+				AccessGroupID:            effective.AccessGroupID,
+				GroupMaxStreams:          effective.GroupMaxStreams,
+				GroupMaxTranscodes:       effective.GroupMaxTranscodes,
 				TranscodingDisabled:      !effective.TranscodeAllowed,
 				AudioTranscodingDisabled: !effective.AudioTranscodeAllowed,
 			}, nil

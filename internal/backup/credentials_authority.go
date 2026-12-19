@@ -120,6 +120,10 @@ func readAuthority(ctx context.Context, tx pgx.Tx, ids []int) (map[int]accountAu
 	} else if has {
 		requestsBlocked = "p.requests_blocked"
 	}
+	groupPoolCols, err := accessGroupPoolCols(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
 	// Reuse smart-collection query evaluations across all accounts read from
 	// this snapshot so a shared smart rule runs once per snapshot, not once
 	// per credential-owning account.
@@ -134,7 +138,7 @@ func readAuthority(ctx context.Context, tx pgx.Tx, ids []int) (map[int]accountAu
 		}
 		var group *access.GroupPolicy
 		if access.GroupApplies(user) {
-			if group, err = access.GroupPolicyInTransaction(ctx, tx, id); err != nil {
+			if group, err = readGroupPolicyInTx(ctx, tx, *user.AccessGroupID, groupPoolCols); err != nil {
 				return nil, fmt.Errorf("reading account %d's access group: %w", id, err)
 			}
 		}
@@ -573,11 +577,53 @@ func (p grantPolicy) widerThan(live grantPolicy) bool {
 	return len(access.WiderThan(p.access, live.access)) > 0 || requestsWider(p.requests, live.requests)
 }
 
+// accessGroupPoolCols returns SQL expressions for group_max_streams and
+// group_max_transcodes, falling back to 0 when reading a backup taken before
+// those columns existed.
+func accessGroupPoolCols(ctx context.Context, tx pgx.Tx) (string, error) {
+	streams, transcodes := "0", "0"
+	if has, err := columnExists(ctx, tx, "access_groups", "group_max_streams"); err != nil {
+		return "", err
+	} else if has {
+		streams = "g.group_max_streams"
+	}
+	if has, err := columnExists(ctx, tx, "access_groups", "group_max_transcodes"); err != nil {
+		return "", err
+	} else if has {
+		transcodes = "g.group_max_transcodes"
+	}
+	return streams + ", " + transcodes, nil
+}
+
+func readGroupPolicyInTx(ctx context.Context, tx pgx.Tx, groupID int64, poolCols string) (*access.GroupPolicy, error) {
+	var p access.GroupPolicy
+	err := tx.QueryRow(ctx, `
+		SELECT g.id, g.library_ids, g.max_playback_quality, g.download_allowed,
+			g.download_transcode_allowed, g.transcode_allowed, g.audio_transcode_allowed,
+			g.max_streams, g.max_transcodes, `+poolCols+`, g.max_remote_stream_bitrate_kbps,
+			g.max_local_stream_bitrate_kbps, g.max_profiles, g.allowed_permissions, g.requests_allowed
+		FROM access_groups g
+		WHERE g.id = $1`, groupID).Scan(
+		&p.ID, &p.LibraryIDs, &p.MaxPlaybackQuality, &p.DownloadAllowed,
+		&p.DownloadTranscodeAllowed, &p.TranscodeAllowed, &p.AudioTranscodeAllowed,
+		&p.MaxStreams, &p.MaxTranscodes, &p.GroupMaxStreams, &p.GroupMaxTranscodes,
+		&p.MaxRemoteStreamBitrateKbps, &p.MaxLocalStreamBitrateKbps, &p.MaxProfiles,
+		&p.AllowedPermissions, &p.RequestsAllowed,
+	)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &p, nil
+}
+
 // inviteePolicy is the policy an account created now from g would get in
 // tx's database, as account creation resolves it, its request policy
 // included.
-func inviteePolicy(ctx context.Context, tx pgx.Tx, g inviteeGrant) (grantPolicy, error) {
-	user, policy, err := inviteeAccess(ctx, tx, g)
+func inviteePolicy(ctx context.Context, tx pgx.Tx, g inviteeGrant, poolCols string) (grantPolicy, error) {
+	user, policy, err := inviteeAccess(ctx, tx, g, poolCols)
 	if err != nil {
 		return grantPolicy{}, err
 	}
@@ -587,7 +633,7 @@ func inviteePolicy(ctx context.Context, tx pgx.Tx, g inviteeGrant) (grantPolicy,
 
 // inviteeAccess is the account an account created now from g would be,
 // and its effective access policy.
-func inviteeAccess(ctx context.Context, tx pgx.Tx, g inviteeGrant) (*models.User, access.EffectiveUserPolicy, error) {
+func inviteeAccess(ctx context.Context, tx pgx.Tx, g inviteeGrant, poolCols string) (*models.User, access.EffectiveUserPolicy, error) {
 	// The permissions account creation stores (auth.NewUserPermissions), so
 	// a group's allowed permissions mask the same list here as there.
 	permissions, err := auth.NewUserPermissions(models.CreateUserInput{Role: g.role, LibraryIDs: g.libraryIDs, AccessGroupID: g.groupID})
@@ -608,16 +654,11 @@ func inviteeAccess(ctx context.Context, tx pgx.Tx, g inviteeGrant) (*models.User
 	if !access.GroupApplies(user) {
 		return user, access.ApplyGroupPolicy(user, nil), nil
 	}
-	group, err := access.ReadGroupInTransaction(ctx, tx, *user.AccessGroupID)
-	if errors.Is(err, access.ErrGroupNotFound) {
-		// The carry drops an invitation whose group is gone.
-		return user, access.ApplyGroupPolicy(user, nil), nil
-	}
+	policy, err := readGroupPolicyInTx(ctx, tx, *user.AccessGroupID, poolCols)
 	if err != nil {
 		return nil, access.EffectiveUserPolicy{}, fmt.Errorf("reading access group %d: %w", *user.AccessGroupID, err)
 	}
-	policy := group.Policy()
-	return user, access.ApplyGroupPolicy(user, &policy), nil
+	return user, access.ApplyGroupPolicy(user, policy), nil
 }
 
 // grantKey names a carried row that grants an account: its table and id.
@@ -629,6 +670,10 @@ type grantKey struct {
 // inviteePolicies reads, in tx's database, the policy each carried row
 // that grants an account would give it.
 func inviteePolicies(ctx context.Context, tx pgx.Tx, tables []secretTable, live []string) (map[grantKey]grantPolicy, error) {
+	poolCols, err := accessGroupPoolCols(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
 	out := map[grantKey]grantPolicy{}
 	for i, t := range tables {
 		var rows []map[string]any
@@ -641,7 +686,7 @@ func inviteePolicies(ctx context.Context, tx pgx.Tx, tables []secretTable, live 
 			if !ok || !hasID {
 				continue
 			}
-			policy, err := inviteePolicy(ctx, tx, g)
+			policy, err := inviteePolicy(ctx, tx, g, poolCols)
 			if err != nil {
 				return nil, err
 			}

@@ -258,10 +258,35 @@ function AccessGroupCard({ group, onClick }: { group: AccessGroup; onClick: () =
     group.download_allowed
       ? t("web.admin.access.groups.card.downloadsOn")
       : t("web.admin.access.groups.card.downloadsOff"),
-    t("web.admin.access.groups.card.streams", {
-      count: Math.max(group.max_streams, 0),
-      count_text: Math.max(group.max_streams, 0),
-    }),
+    ...(group.group_max_streams > 0
+      ? [
+          ...(group.max_streams > 0
+            ? [
+                t("web.admin.access.groups.card.streamsPerAccount", {
+                  count: group.max_streams,
+                  count_text: group.max_streams,
+                }),
+              ]
+            : []),
+          t("web.admin.access.groups.card.groupStreams", {
+            count: group.group_max_streams,
+            count_text: group.group_max_streams,
+          }),
+        ]
+      : [
+          t("web.admin.access.groups.card.streams", {
+            count: Math.max(group.max_streams, 0),
+            count_text: Math.max(group.max_streams, 0),
+          }),
+        ]),
+    ...(group.group_max_transcodes > 0
+      ? [
+          t("web.admin.access.groups.card.groupTranscodes", {
+            count: group.group_max_transcodes,
+            count_text: group.group_max_transcodes,
+          }),
+        ]
+      : []),
     group.requests_allowed
       ? t("web.admin.access.groups.card.requestsOn")
       : t("web.admin.access.groups.card.requestsOff"),

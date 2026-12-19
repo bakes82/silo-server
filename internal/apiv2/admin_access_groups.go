@@ -33,6 +33,8 @@ type AdminAccessGroup struct {
 	AudioTranscodeAllowed      bool     `json:"audio_transcode_allowed"`
 	MaxStreams                 int      `json:"max_streams"`
 	MaxTranscodes              int      `json:"max_transcodes"`
+	GroupMaxStreams            int      `json:"group_max_streams" required:"false" minimum:"0" doc:"Shared concurrent stream cap across all members in this group; 0 or absent means unlimited"`
+	GroupMaxTranscodes         int      `json:"group_max_transcodes" required:"false" minimum:"0" doc:"Shared concurrent video transcode cap across all members in this group; 0 or absent means unlimited"`
 	MaxRemoteStreamBitrateKbps int      `json:"max_remote_stream_bitrate_kbps" minimum:"0" doc:"Remote per-stream bitrate ceiling in kbps; 0 means unlimited"`
 	MaxLocalStreamBitrateKbps  int      `json:"max_local_stream_bitrate_kbps" minimum:"0" doc:"Local per-stream bitrate ceiling in kbps; 0 means unlimited"`
 	MaxProfiles                int      `json:"max_profiles" minimum:"1" doc:"Household profiles each member account may have, unless the account overrides it"`
@@ -76,6 +78,8 @@ type AdminAccessGroupBody struct {
 	AudioTranscodeAllowed      *bool     `json:"audio_transcode_allowed,omitempty"`
 	MaxStreams                 *int      `json:"max_streams,omitempty" minimum:"0"`
 	MaxTranscodes              *int      `json:"max_transcodes,omitempty" minimum:"0"`
+	GroupMaxStreams            *int      `json:"group_max_streams,omitempty" minimum:"0" doc:"Shared concurrent stream cap across all members in this group; 0 means unlimited"`
+	GroupMaxTranscodes         *int      `json:"group_max_transcodes,omitempty" minimum:"0" doc:"Shared concurrent video transcode cap across all members in this group; 0 means unlimited"`
 	MaxRemoteStreamBitrateKbps *int      `json:"max_remote_stream_bitrate_kbps,omitempty" minimum:"0"`
 	MaxLocalStreamBitrateKbps  *int      `json:"max_local_stream_bitrate_kbps,omitempty" minimum:"0"`
 	MaxProfiles                *int      `json:"max_profiles,omitempty" minimum:"1" doc:"Household profiles each member account may have; 5 when a new group omits it"`
@@ -103,7 +107,7 @@ func adminAccessGroupOf(g *access.Group) AdminAccessGroup {
 			ids = append(ids, IDFromInt(int64(id)))
 		}
 	}
-	return AdminAccessGroup{ID: IDFromInt(g.ID), Name: g.Name, Description: g.Description, LibraryIDs: ids, MaxPlaybackQuality: g.MaxPlaybackQuality, DownloadAllowed: g.DownloadAllowed, DownloadTranscodeAllowed: g.DownloadTranscodeAllowed, TranscodeAllowed: g.TranscodeAllowed, AudioTranscodeAllowed: g.AudioTranscodeAllowed, MaxStreams: g.MaxStreams, MaxTranscodes: g.MaxTranscodes, MaxRemoteStreamBitrateKbps: g.MaxRemoteStreamBitrateKbps, MaxLocalStreamBitrateKbps: g.MaxLocalStreamBitrateKbps, MaxProfiles: g.MaxProfiles, AllowedPermissions: g.AllowedPermissions, RequestsAllowed: g.RequestsAllowed, IsDefault: g.IsDefault, CreatedAt: NewInstant(g.CreatedAt), UpdatedAt: NewInstant(g.UpdatedAt)}
+	return AdminAccessGroup{ID: IDFromInt(g.ID), Name: g.Name, Description: g.Description, LibraryIDs: ids, MaxPlaybackQuality: g.MaxPlaybackQuality, DownloadAllowed: g.DownloadAllowed, DownloadTranscodeAllowed: g.DownloadTranscodeAllowed, TranscodeAllowed: g.TranscodeAllowed, AudioTranscodeAllowed: g.AudioTranscodeAllowed, MaxStreams: g.MaxStreams, MaxTranscodes: g.MaxTranscodes, GroupMaxStreams: g.GroupMaxStreams, GroupMaxTranscodes: g.GroupMaxTranscodes, MaxRemoteStreamBitrateKbps: g.MaxRemoteStreamBitrateKbps, MaxLocalStreamBitrateKbps: g.MaxLocalStreamBitrateKbps, MaxProfiles: g.MaxProfiles, AllowedPermissions: g.AllowedPermissions, RequestsAllowed: g.RequestsAllowed, IsDefault: g.IsDefault, CreatedAt: NewInstant(g.CreatedAt), UpdatedAt: NewInstant(g.UpdatedAt)}
 }
 func groupTag(ctx context.Context, g *access.Group) EntityTag {
 	return RenderETag("admin-access-groups/"+strconv.Itoa(claimsFrom(ctx).UserID)+"/"+profileFrom(ctx), strconv.FormatInt(g.ID, 10), g.Revision)
@@ -122,6 +126,8 @@ func groupProblem(ctx context.Context, err error) *Problem {
 		return NewProblem(TypeConflict, "An access group already uses this name.")
 	case errors.Is(err, access.ErrDefaultGroupRequired):
 		return NewProblem(TypeConflict, "Make another group the default before removing this default.")
+	case errors.Is(err, access.ErrGroupInvalidStreamPool):
+		return NewProblem(TypeValidationFailed, "Per-account stream and transcode limits cannot exceed the access group pool limits.")
 	case errors.Is(err, handlers.ErrInvalidAccessGroup):
 		return NewProblem(TypeValidationFailed, "Invalid access group configuration.")
 	case errors.Is(err, handlers.ErrAccessGroupUnavailable):

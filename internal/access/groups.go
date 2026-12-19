@@ -28,6 +28,8 @@ type GroupPolicy struct {
 	AudioTranscodeAllowed      bool
 	MaxStreams                 int // 0 = no cap
 	MaxTranscodes              int
+	GroupMaxStreams            int      // shared across all members in this group; 0 = no cap
+	GroupMaxTranscodes         int      // shared across all members in this group; 0 = no cap
 	MaxRemoteStreamBitrateKbps int      // 0 = unlimited
 	MaxLocalStreamBitrateKbps  int      // 0 = unlimited
 	MaxProfiles                int      // household profiles per account; at least 1
@@ -47,6 +49,9 @@ type EffectiveUserPolicy struct {
 	AudioTranscodeAllowed      bool
 	MaxStreams                 int
 	MaxTranscodes              int
+	AccessGroupID              int64 // 0 when ungrouped or admin
+	GroupMaxStreams            int   // shared across all members in AccessGroupID; 0 = no cap
+	GroupMaxTranscodes         int   // shared across all members in AccessGroupID; 0 = no cap
 	MaxRemoteStreamBitrateKbps int
 	MaxLocalStreamBitrateKbps  int
 	MaxProfiles                int
@@ -150,8 +155,17 @@ func ApplyGroupPolicy(user *models.User, group *GroupPolicy) EffectiveUserPolicy
 		Permissions:                cloneStrings(user.Permissions),
 		RequestsAllowed:            inheritBool(user.RequestsAllowed, base.RequestsAllowed),
 	}
-	if group != nil && group.AllowedPermissions != nil {
-		effective.Permissions = intersectStrings(user.Permissions, group.AllowedPermissions)
+	if group != nil {
+		effective.AccessGroupID = group.ID
+		if group.GroupMaxStreams > 0 {
+			effective.GroupMaxStreams = group.GroupMaxStreams
+		}
+		if group.GroupMaxTranscodes > 0 {
+			effective.GroupMaxTranscodes = group.GroupMaxTranscodes
+		}
+		if group.AllowedPermissions != nil {
+			effective.Permissions = intersectStrings(user.Permissions, group.AllowedPermissions)
+		}
 	}
 	return effective
 }
@@ -299,6 +313,8 @@ func WiderThan(policy, limit EffectiveUserPolicy) []PolicyWidening {
 	}
 	capped("max_streams", policy.MaxStreams, limit.MaxStreams)
 	capped("max_transcodes", policy.MaxTranscodes, limit.MaxTranscodes)
+	capped("group_max_streams", policy.GroupMaxStreams, limit.GroupMaxStreams)
+	capped("group_max_transcodes", policy.GroupMaxTranscodes, limit.GroupMaxTranscodes)
 	capped("max_remote_stream_bitrate_kbps", policy.MaxRemoteStreamBitrateKbps, limit.MaxRemoteStreamBitrateKbps)
 	capped("max_local_stream_bitrate_kbps", policy.MaxLocalStreamBitrateKbps, limit.MaxLocalStreamBitrateKbps)
 	if policy.MaxProfiles > limit.MaxProfiles {

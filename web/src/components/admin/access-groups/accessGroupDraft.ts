@@ -23,6 +23,8 @@ export function storedGroupBody(group: AccessGroup): AccessGroupInput {
     audio_transcode_allowed: group.audio_transcode_allowed,
     max_streams: group.max_streams,
     max_transcodes: group.max_transcodes,
+    group_max_streams: group.group_max_streams,
+    group_max_transcodes: group.group_max_transcodes,
     max_remote_stream_bitrate_kbps: group.max_remote_stream_bitrate_kbps,
     max_local_stream_bitrate_kbps: group.max_local_stream_bitrate_kbps,
     max_profiles: group.max_profiles,
