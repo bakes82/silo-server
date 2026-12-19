@@ -191,6 +191,9 @@ var apiKeyScopeRoutes = map[string][]scopeRoute{
 		{http.MethodDelete, regexp.MustCompile(`^/api/v2/admin/users/[0-9]+/profiles/[^/]+$`)},
 		{http.MethodPut, regexp.MustCompile(`^/api/v2/admin/users/[0-9]+/profiles/[^/]+/avatar$`)},
 		{http.MethodDelete, regexp.MustCompile(`^/api/v2/admin/users/[0-9]+/profiles/[^/]+/avatar$`)},
+		{http.MethodGet, regexp.MustCompile(`^/api/v2/admin/users/[0-9]+/profiles/[^/]+/allowed-titles$`)},
+		{http.MethodPut, regexp.MustCompile(`^/api/v2/admin/users/[0-9]+/profiles/[^/]+/allowed-titles/[^/]+$`)},
+		{http.MethodDelete, regexp.MustCompile(`^/api/v2/admin/users/[0-9]+/profiles/[^/]+/allowed-titles/[^/]+$`)},
 	},
 	auth.ScopeAdminUsersCollections: {
 		{http.MethodGet, regexp.MustCompile(`^/api/v2/admin/users/[0-9]+/profiles/[^/]+/collections(/(order|server|sort-preferences|import/mdblist/(mine|search|top)|[^/]+(/items(/order)?)?))?$`)},
