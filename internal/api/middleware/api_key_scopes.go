@@ -223,6 +223,8 @@ var apiKeyScopeRoutes = map[string][]scopeRoute{
 		{http.MethodDelete, regexp.MustCompile(`^/api/v2/admin/invite-codes/[0-9]+$`)},
 	},
 	auth.ScopeAdminRequestsModerate: {
+		{http.MethodGet, regexp.MustCompile(`^/api/v2/profiles$`)},
+		{http.MethodGet, regexp.MustCompile(`^/api/v2/requests/detail/[^/]+/[^/]+$`)},
 		{http.MethodGet, regexp.MustCompile(`^/api/v2/admin/requests(/(capabilities|counts|[^/]+/(events|poster)))?$`)},
 		{http.MethodPost, regexp.MustCompile(`^/api/v2/admin/requests/[^/]+/(approve|decline|cancel|retry)$`)},
 	},

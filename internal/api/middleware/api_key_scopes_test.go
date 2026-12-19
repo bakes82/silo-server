@@ -151,6 +151,8 @@ func TestAPIKeyScopesAllow(t *testing.T) {
 		{"invitations allows invite codes top-up", []string{auth.ScopeAdminInvitations}, http.MethodPost, "/api/v2/admin/invite-codes/3/top-up", true},
 		{"invitations denies settings", []string{auth.ScopeAdminInvitations}, http.MethodPut, "/api/v2/admin/settings", false},
 		{"requests moderate allows list", []string{auth.ScopeAdminRequestsModerate}, http.MethodGet, "/api/v2/admin/requests", true},
+		{"requests moderate allows detail metadata", []string{auth.ScopeAdminRequestsModerate}, http.MethodGet, "/api/v2/requests/detail/movie/1022789", true},
+		{"requests moderate allows owner profiles", []string{auth.ScopeAdminRequestsModerate}, http.MethodGet, "/api/v2/profiles", true},
 		{"requests moderate allows approve", []string{auth.ScopeAdminRequestsModerate}, http.MethodPost, "/api/v2/admin/requests/req-1/approve", true},
 		{"requests moderate allows decline", []string{auth.ScopeAdminRequestsModerate}, http.MethodPost, "/api/v2/admin/requests/req-1/decline", true},
 		{"requests moderate denies request settings", []string{auth.ScopeAdminRequestsModerate}, http.MethodPut, "/api/v2/admin/request-settings", false},
