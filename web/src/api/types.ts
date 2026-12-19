@@ -2622,8 +2622,16 @@ export interface RequestListParams {
 }
 
 // Admin
+export type GroupEvictionPolicy =
+  | "none"
+  | "longest_remaining"
+  | "shortest_remaining"
+  | "newest_started"
+  | "oldest_started";
+
 export interface AccessGroup {
   id: number;
+  parent_group_id: number | null;
   name: string;
   description: string;
   library_ids: number[] | null;
@@ -2636,6 +2644,9 @@ export interface AccessGroup {
   max_transcodes: number;
   group_max_streams: number;
   group_max_transcodes: number;
+  stream_priority: number;
+  group_eviction_policy: GroupEvictionPolicy;
+  group_evict_paused_first: boolean;
   max_remote_stream_bitrate_kbps: number;
   max_local_stream_bitrate_kbps: number;
   /** Household profiles each member account may have, unless it overrides it. */
@@ -2651,6 +2662,7 @@ export interface AccessGroup {
 export interface AccessGroupInput {
   name?: string;
   description?: string;
+  parent_group_id?: number | null;
   library_ids?: number[] | null;
   max_playback_quality?: string;
   download_allowed?: boolean;
@@ -2661,6 +2673,9 @@ export interface AccessGroupInput {
   max_transcodes?: number;
   group_max_streams?: number;
   group_max_transcodes?: number;
+  stream_priority?: number;
+  group_eviction_policy?: GroupEvictionPolicy;
+  group_evict_paused_first?: boolean;
   max_remote_stream_bitrate_kbps?: number;
   max_local_stream_bitrate_kbps?: number;
   max_profiles?: number;
@@ -2677,6 +2692,7 @@ export interface AdminUserEffectivePolicy {
   max_playback_quality: string;
   max_streams: number;
   max_transcodes: number;
+  stream_priority: number;
   max_remote_stream_bitrate_kbps: number;
   max_local_stream_bitrate_kbps: number;
   max_profiles: number;
@@ -2708,6 +2724,7 @@ export interface AdminUser {
   max_playback_quality: string | null;
   max_streams: number | null;
   max_transcodes: number | null;
+  stream_priority: number | null;
   max_remote_stream_bitrate_kbps: number | null;
   max_local_stream_bitrate_kbps: number | null;
   transcode_allowed: boolean | null;
@@ -2755,6 +2772,7 @@ export interface CreateUserRequest {
   max_playback_quality?: string;
   max_streams?: number;
   max_transcodes?: number;
+  stream_priority?: number;
   max_remote_stream_bitrate_kbps?: number;
   max_local_stream_bitrate_kbps?: number;
   transcode_allowed?: boolean;
@@ -2784,6 +2802,7 @@ export interface UpdateUserRequest {
   max_playback_quality?: string | null;
   max_streams?: number | null;
   max_transcodes?: number | null;
+  stream_priority?: number | null;
   max_remote_stream_bitrate_kbps?: number | null;
   max_local_stream_bitrate_kbps?: number | null;
   transcode_allowed?: boolean | null;

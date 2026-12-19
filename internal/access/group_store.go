@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/Silo-Server/silo-server/internal/auditmutation"
+	"github.com/Silo-Server/silo-server/internal/models"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -16,6 +17,7 @@ import (
 // Group is an access group with its admin-facing member count.
 type Group struct {
 	ID                         int64
+	ParentGroupID              *int64
 	Revision                   int64
 	Name                       string
 	Description                string
@@ -29,6 +31,9 @@ type Group struct {
 	MaxTranscodes              int
 	GroupMaxStreams            int
 	GroupMaxTranscodes         int
+	StreamPriority             int
+	GroupEvictionPolicy        string
+	GroupEvictPausedFirst      bool
 	MaxRemoteStreamBitrateKbps int
 	MaxLocalStreamBitrateKbps  int
 	MaxProfiles                int
@@ -42,8 +47,14 @@ type Group struct {
 
 // Policy returns the group's policy layer as consumed by ApplyGroupPolicy.
 func (g Group) Policy() GroupPolicy {
+	var parentID *int64
+	if g.ParentGroupID != nil {
+		id := *g.ParentGroupID
+		parentID = &id
+	}
 	return GroupPolicy{
 		ID:                         g.ID,
+		ParentGroupID:              parentID,
 		LibraryIDs:                 cloneInts(g.LibraryIDs),
 		MaxPlaybackQuality:         g.MaxPlaybackQuality,
 		DownloadAllowed:            g.DownloadAllowed,
@@ -54,6 +65,9 @@ func (g Group) Policy() GroupPolicy {
 		MaxTranscodes:              g.MaxTranscodes,
 		GroupMaxStreams:            g.GroupMaxStreams,
 		GroupMaxTranscodes:         g.GroupMaxTranscodes,
+		StreamPriority:             g.StreamPriority,
+		GroupEvictionPolicy:        normalizeGroupEvictionOrNone(g.GroupEvictionPolicy),
+		GroupEvictPausedFirst:      g.GroupEvictPausedFirst,
 		MaxRemoteStreamBitrateKbps: g.MaxRemoteStreamBitrateKbps,
 		MaxLocalStreamBitrateKbps:  g.MaxLocalStreamBitrateKbps,
 		MaxProfiles:                g.MaxProfiles,
@@ -64,6 +78,7 @@ func (g Group) Policy() GroupPolicy {
 
 // CreateGroupInput contains the required fields for creating an access group.
 type CreateGroupInput struct {
+	ParentGroupID              *int64
 	Name                       string
 	Description                string
 	LibraryIDs                 []int
@@ -76,6 +91,9 @@ type CreateGroupInput struct {
 	MaxTranscodes              int
 	GroupMaxStreams            int
 	GroupMaxTranscodes         int
+	StreamPriority             int
+	GroupEvictionPolicy        string
+	GroupEvictPausedFirst      *bool // nil defaults to true
 	MaxRemoteStreamBitrateKbps int
 	MaxLocalStreamBitrateKbps  int
 	MaxProfiles                int // 0 = DefaultMaxProfiles
@@ -86,6 +104,7 @@ type CreateGroupInput struct {
 
 // UpdateGroupInput contains optional fields for updating an access group.
 type UpdateGroupInput struct {
+	ParentGroupID              models.Optional[int64]
 	Name                       *string
 	Description                *string
 	LibraryIDs                 *[]int
@@ -98,6 +117,9 @@ type UpdateGroupInput struct {
 	MaxTranscodes              *int
 	GroupMaxStreams            *int
 	GroupMaxTranscodes         *int
+	StreamPriority             *int
+	GroupEvictionPolicy        *string
+	GroupEvictPausedFirst      *bool
 	MaxRemoteStreamBitrateKbps *int
 	MaxLocalStreamBitrateKbps  *int
 	MaxProfiles                *int
@@ -144,9 +166,11 @@ func NewGroupStore(pool *pgxpool.Pool) *GroupStore {
 	return &GroupStore{pool: pool}
 }
 
-const accessGroupSelectColumns = `g.id, g.name, g.description, g.library_ids, g.max_playback_quality,
+const accessGroupSelectColumns = `g.id, g.parent_group_id, g.name, g.description, g.library_ids, g.max_playback_quality,
 	g.download_allowed, g.download_transcode_allowed, g.transcode_allowed, g.audio_transcode_allowed,
-	g.max_streams, g.max_transcodes, g.group_max_streams, g.group_max_transcodes, g.max_remote_stream_bitrate_kbps, g.max_local_stream_bitrate_kbps,
+	g.max_streams, g.max_transcodes, g.group_max_streams, g.group_max_transcodes,
+	g.stream_priority, g.group_eviction_policy, g.group_evict_paused_first,
+	g.max_remote_stream_bitrate_kbps, g.max_local_stream_bitrate_kbps,
 	g.max_profiles, g.allowed_permissions, g.requests_allowed, g.is_default, g.created_at, g.updated_at, g.configuration_revision`
 
 type groupScanner interface {
@@ -157,6 +181,7 @@ func scanGroup(row groupScanner) (*Group, error) {
 	var g Group
 	if err := row.Scan(
 		&g.ID,
+		&g.ParentGroupID,
 		&g.Name,
 		&g.Description,
 		&g.LibraryIDs,
@@ -169,6 +194,9 @@ func scanGroup(row groupScanner) (*Group, error) {
 		&g.MaxTranscodes,
 		&g.GroupMaxStreams,
 		&g.GroupMaxTranscodes,
+		&g.StreamPriority,
+		&g.GroupEvictionPolicy,
+		&g.GroupEvictPausedFirst,
 		&g.MaxRemoteStreamBitrateKbps,
 		&g.MaxLocalStreamBitrateKbps,
 		&g.MaxProfiles,
@@ -182,32 +210,8 @@ func scanGroup(row groupScanner) (*Group, error) {
 	); err != nil {
 		return nil, err
 	}
+	g.GroupEvictionPolicy = normalizeGroupEvictionOrNone(g.GroupEvictionPolicy)
 	return &g, nil
-}
-
-func scanGroupPolicy(row groupScanner) (*GroupPolicy, error) {
-	var p GroupPolicy
-	if err := row.Scan(
-		&p.ID,
-		&p.LibraryIDs,
-		&p.MaxPlaybackQuality,
-		&p.DownloadAllowed,
-		&p.DownloadTranscodeAllowed,
-		&p.TranscodeAllowed,
-		&p.AudioTranscodeAllowed,
-		&p.MaxStreams,
-		&p.MaxTranscodes,
-		&p.GroupMaxStreams,
-		&p.GroupMaxTranscodes,
-		&p.MaxRemoteStreamBitrateKbps,
-		&p.MaxLocalStreamBitrateKbps,
-		&p.MaxProfiles,
-		&p.AllowedPermissions,
-		&p.RequestsAllowed,
-	); err != nil {
-		return nil, err
-	}
-	return &p, nil
 }
 
 // List returns all access groups with member counts.
@@ -260,6 +264,17 @@ func (s *GroupStore) Create(ctx context.Context, input CreateGroupInput) (*Group
 	if name == "" {
 		return nil, fmt.Errorf("access group name is required")
 	}
+	if input.StreamPriority < 0 {
+		return nil, fmt.Errorf("stream priority must be non-negative")
+	}
+	evictionPolicy, ok := NormalizeGroupEvictionPolicy(input.GroupEvictionPolicy)
+	if !ok {
+		return nil, ErrGroupInvalidEvictionPolicy
+	}
+	evictPausedFirst := true
+	if input.GroupEvictPausedFirst != nil {
+		evictPausedFirst = *input.GroupEvictPausedFirst
+	}
 	if err := ValidateGroupStreamPoolLimits(input.MaxStreams, input.MaxTranscodes, input.GroupMaxStreams, input.GroupMaxTranscodes); err != nil {
 		return nil, err
 	}
@@ -277,6 +292,30 @@ func (s *GroupStore) Create(ctx context.Context, input CreateGroupInput) (*Group
 	if err := lockGroupWriters(ctx, tx); err != nil {
 		return nil, err
 	}
+	candidate := GroupPolicy{
+		ParentGroupID:              input.ParentGroupID,
+		LibraryIDs:                 input.LibraryIDs,
+		MaxPlaybackQuality:         NormalizePlaybackQuality(input.MaxPlaybackQuality),
+		DownloadAllowed:            input.DownloadAllowed,
+		DownloadTranscodeAllowed:   input.DownloadTranscodeAllowed,
+		TranscodeAllowed:           input.TranscodeAllowed,
+		AudioTranscodeAllowed:      input.AudioTranscodeAllowed,
+		MaxStreams:                 input.MaxStreams,
+		MaxTranscodes:              input.MaxTranscodes,
+		GroupMaxStreams:            input.GroupMaxStreams,
+		GroupMaxTranscodes:         input.GroupMaxTranscodes,
+		StreamPriority:             input.StreamPriority,
+		GroupEvictionPolicy:        evictionPolicy,
+		GroupEvictPausedFirst:      evictPausedFirst,
+		MaxRemoteStreamBitrateKbps: input.MaxRemoteStreamBitrateKbps,
+		MaxLocalStreamBitrateKbps:  input.MaxLocalStreamBitrateKbps,
+		MaxProfiles:                maxProfiles,
+		AllowedPermissions:         input.AllowedPermissions,
+		RequestsAllowed:            input.RequestsAllowed,
+	}
+	if err := validateGroupHierarchyInTx(ctx, tx, 0, input.IsDefault, candidate); err != nil {
+		return nil, err
+	}
 	var defaultAudits []*auditmutation.Entry
 	if input.IsDefault {
 		defaultAudits, err = clearPreviousDefaults(ctx, tx, 0, 201)
@@ -288,13 +327,16 @@ func (s *GroupStore) Create(ctx context.Context, input CreateGroupInput) (*Group
 	var id int64
 	err = tx.QueryRow(ctx, `
 		INSERT INTO access_groups (
-			name, description, library_ids, max_playback_quality,
+			parent_group_id, name, description, library_ids, max_playback_quality,
 			download_allowed, download_transcode_allowed, transcode_allowed, audio_transcode_allowed,
-			max_streams, max_transcodes, group_max_streams, group_max_transcodes, max_remote_stream_bitrate_kbps, max_local_stream_bitrate_kbps,
+			max_streams, max_transcodes, group_max_streams, group_max_transcodes,
+			stream_priority, group_eviction_policy, group_evict_paused_first,
+			max_remote_stream_bitrate_kbps, max_local_stream_bitrate_kbps,
 			max_profiles, allowed_permissions, requests_allowed, is_default
 		)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22)
 		RETURNING id`,
+		input.ParentGroupID,
 		name,
 		input.Description,
 		input.LibraryIDs,
@@ -307,6 +349,9 @@ func (s *GroupStore) Create(ctx context.Context, input CreateGroupInput) (*Group
 		input.MaxTranscodes,
 		input.GroupMaxStreams,
 		input.GroupMaxTranscodes,
+		input.StreamPriority,
+		evictionPolicy,
+		evictPausedFirst,
 		input.MaxRemoteStreamBitrateKbps,
 		input.MaxLocalStreamBitrateKbps,
 		maxProfiles,
@@ -354,6 +399,11 @@ func (s *GroupStore) UpdateConditional(ctx context.Context, id int64, input Upda
 	args := []any{}
 	arg := 1
 
+	if input.ParentGroupID.Set {
+		sets = append(sets, fmt.Sprintf("parent_group_id = $%d", arg))
+		args = append(args, input.ParentGroupID.Value)
+		arg++
+	}
 	if input.Name != nil {
 		sets = append(sets, fmt.Sprintf("name = $%d", arg))
 		args = append(args, strings.TrimSpace(*input.Name))
@@ -415,6 +465,28 @@ func (s *GroupStore) UpdateConditional(ctx context.Context, id int64, input Upda
 		args = append(args, *input.GroupMaxTranscodes)
 		arg++
 	}
+	if input.StreamPriority != nil {
+		if *input.StreamPriority < 0 {
+			return nil, fmt.Errorf("stream priority must be non-negative")
+		}
+		sets = append(sets, fmt.Sprintf("stream_priority = $%d", arg))
+		args = append(args, *input.StreamPriority)
+		arg++
+	}
+	if input.GroupEvictionPolicy != nil {
+		evictionPolicy, ok := NormalizeGroupEvictionPolicy(*input.GroupEvictionPolicy)
+		if !ok {
+			return nil, ErrGroupInvalidEvictionPolicy
+		}
+		sets = append(sets, fmt.Sprintf("group_eviction_policy = $%d", arg))
+		args = append(args, evictionPolicy)
+		arg++
+	}
+	if input.GroupEvictPausedFirst != nil {
+		sets = append(sets, fmt.Sprintf("group_evict_paused_first = $%d", arg))
+		args = append(args, *input.GroupEvictPausedFirst)
+		arg++
+	}
 	if input.MaxRemoteStreamBitrateKbps != nil {
 		sets = append(sets, fmt.Sprintf("max_remote_stream_bitrate_kbps = $%d", arg))
 		args = append(args, *input.MaxRemoteStreamBitrateKbps)
@@ -462,24 +534,75 @@ func (s *GroupStore) UpdateConditional(ctx context.Context, id int64, input Upda
 	if len(sets) == 0 {
 		return currentGroup, nil
 	}
-	nextMaxStreams, nextMaxTranscodes := currentGroup.MaxStreams, currentGroup.MaxTranscodes
-	nextGroupMaxStreams, nextGroupMaxTranscodes := currentGroup.GroupMaxStreams, currentGroup.GroupMaxTranscodes
+	next := currentGroup.Policy()
+	nextIsDefault := currentGroup.IsDefault
+	if input.ParentGroupID.Set {
+		next.ParentGroupID = input.ParentGroupID.Value
+	}
+	if input.LibraryIDs != nil {
+		next.LibraryIDs = *input.LibraryIDs
+	}
+	if input.MaxPlaybackQuality != nil {
+		next.MaxPlaybackQuality = NormalizePlaybackQuality(*input.MaxPlaybackQuality)
+	}
+	if input.DownloadAllowed != nil {
+		next.DownloadAllowed = *input.DownloadAllowed
+	}
+	if input.DownloadTranscodeAllowed != nil {
+		next.DownloadTranscodeAllowed = *input.DownloadTranscodeAllowed
+	}
+	if input.TranscodeAllowed != nil {
+		next.TranscodeAllowed = *input.TranscodeAllowed
+	}
+	if input.AudioTranscodeAllowed != nil {
+		next.AudioTranscodeAllowed = *input.AudioTranscodeAllowed
+	}
 	if input.MaxStreams != nil {
-		nextMaxStreams = *input.MaxStreams
+		next.MaxStreams = *input.MaxStreams
 	}
 	if input.MaxTranscodes != nil {
-		nextMaxTranscodes = *input.MaxTranscodes
+		next.MaxTranscodes = *input.MaxTranscodes
 	}
 	if input.GroupMaxStreams != nil {
-		nextGroupMaxStreams = *input.GroupMaxStreams
+		next.GroupMaxStreams = *input.GroupMaxStreams
 	}
 	if input.GroupMaxTranscodes != nil {
-		nextGroupMaxTranscodes = *input.GroupMaxTranscodes
+		next.GroupMaxTranscodes = *input.GroupMaxTranscodes
 	}
-	if err := ValidateGroupStreamPoolLimits(nextMaxStreams, nextMaxTranscodes, nextGroupMaxStreams, nextGroupMaxTranscodes); err != nil {
+	if input.StreamPriority != nil {
+		next.StreamPriority = *input.StreamPriority
+	}
+	if input.GroupEvictionPolicy != nil {
+		next.GroupEvictionPolicy = normalizeGroupEvictionOrNone(*input.GroupEvictionPolicy)
+	}
+	if input.GroupEvictPausedFirst != nil {
+		next.GroupEvictPausedFirst = *input.GroupEvictPausedFirst
+	}
+	if input.MaxRemoteStreamBitrateKbps != nil {
+		next.MaxRemoteStreamBitrateKbps = *input.MaxRemoteStreamBitrateKbps
+	}
+	if input.MaxLocalStreamBitrateKbps != nil {
+		next.MaxLocalStreamBitrateKbps = *input.MaxLocalStreamBitrateKbps
+	}
+	if input.MaxProfiles != nil {
+		next.MaxProfiles = *input.MaxProfiles
+	}
+	if input.AllowedPermissions != nil {
+		next.AllowedPermissions = *input.AllowedPermissions
+	}
+	if input.RequestsAllowed != nil {
+		next.RequestsAllowed = *input.RequestsAllowed
+	}
+	if input.IsDefault != nil {
+		nextIsDefault = *input.IsDefault
+	}
+	if err := ValidateGroupStreamPoolLimits(next.MaxStreams, next.MaxTranscodes, next.GroupMaxStreams, next.GroupMaxTranscodes); err != nil {
 		return nil, err
 	}
-	qualityChanged := input.MaxPlaybackQuality != nil && NormalizePlaybackQuality(currentGroup.MaxPlaybackQuality) != NormalizePlaybackQuality(*input.MaxPlaybackQuality)
+	if err := validateGroupHierarchyInTx(ctx, tx, id, nextIsDefault, next); err != nil {
+		return nil, err
+	}
+	qualityChanged := (input.MaxPlaybackQuality != nil && NormalizePlaybackQuality(currentGroup.MaxPlaybackQuality) != next.MaxPlaybackQuality) || input.ParentGroupID.Set
 	var defaultAudits []*auditmutation.Entry
 	if input.IsDefault != nil && *input.IsDefault {
 		defaultAudits, err = clearPreviousDefaults(ctx, tx, id, 200)
@@ -508,7 +631,7 @@ func (s *GroupStore) UpdateConditional(ctx context.Context, id int64, input Upda
 		if _, err := tx.Exec(ctx, `
 			UPDATE users
 			SET access_policy_revision = access_policy_revision + 1
-			WHERE access_group_id = $1`, id); err != nil {
+			WHERE access_group_id = $1 OR access_group_id IN (SELECT id FROM access_groups WHERE parent_group_id = $1)`, id); err != nil {
 			return nil, fmt.Errorf("bumping access group member revisions: %w", err)
 		}
 	}
@@ -558,6 +681,9 @@ func (s *GroupStore) DeleteConditional(ctx context.Context, id int64, guard Grou
 	if err = refuseSignInMappedGroup(ctx, tx, id); err != nil {
 		return err
 	}
+	if err = refuseGroupWithChildren(ctx, tx, id); err != nil {
+		return err
+	}
 	if _, err = tx.Exec(ctx, `DELETE FROM access_groups WHERE id=$1`, id); err != nil {
 		return err
 	}
@@ -599,6 +725,9 @@ func (s *GroupStore) DeleteMovingMembers(ctx context.Context, id int64, guard Gr
 		return ErrDefaultGroupRequired
 	}
 	if err = refuseSignInMappedGroup(ctx, tx, id); err != nil {
+		return err
+	}
+	if err = refuseGroupWithChildren(ctx, tx, id); err != nil {
 		return err
 	}
 	memberAudits, err := moveGroupMembersToDefault(ctx, tx, id)
@@ -720,76 +849,6 @@ func (s *GroupStore) GetPolicyForUser(ctx context.Context, userID int) (*GroupPo
 		return nil, nil
 	}
 	return groupPolicyForUser(ctx, s.pool, userID)
-}
-
-// GroupPolicyInTransaction reads group authority in the caller's snapshot.
-func GroupPolicyInTransaction(ctx context.Context, tx pgx.Tx, userID int) (*GroupPolicy, error) {
-	return groupPolicyForUser(ctx, tx, userID)
-}
-func groupPolicyForUser(ctx context.Context, db interface {
-	QueryRow(context.Context, string, ...any) pgx.Row
-}, userID int) (*GroupPolicy, error) {
-	return groupPolicyFromRow(db.QueryRow(ctx, groupPolicyForUserQuery, userID), userID)
-}
-
-// QueueGroupPolicy queues GetPolicyForUser's read on batch. The returned
-// function reads the result from the sent batch, in the order the batch's
-// reads were queued, with GetPolicyForUser's answer: nil for an account
-// without a group.
-func QueueGroupPolicy(batch *pgx.Batch, userID int) func(pgx.BatchResults) (*GroupPolicy, error) {
-	batch.Queue(groupPolicyForUserQuery, userID)
-	return func(results pgx.BatchResults) (*GroupPolicy, error) {
-		return groupPolicyFromRow(results.QueryRow(), userID)
-	}
-}
-
-const groupPolicyForUserQuery = `
-		SELECT g.id, g.library_ids, g.max_playback_quality, g.download_allowed,
-			g.download_transcode_allowed, g.transcode_allowed, g.audio_transcode_allowed,
-			g.max_streams, g.max_transcodes, g.group_max_streams, g.group_max_transcodes, g.max_remote_stream_bitrate_kbps, g.max_local_stream_bitrate_kbps,
-			g.max_profiles, g.allowed_permissions, g.requests_allowed
-		FROM users u
-		JOIN access_groups g ON g.id = u.access_group_id
-		WHERE u.id = $1`
-
-func groupPolicyFromRow(row pgx.Row, userID int) (*GroupPolicy, error) {
-	policy, err := scanGroupPolicy(row)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, fmt.Errorf("loading access group policy for user %d: %w", userID, err)
-	}
-	return policy, nil
-}
-
-// GroupPolicyForUser reads a user's group policy through db, a pool or a
-// transaction; nil when the account has no group.
-func GroupPolicyForUser(ctx context.Context, db interface {
-	QueryRow(context.Context, string, ...any) pgx.Row
-}, userID int) (*GroupPolicy, error) {
-	return groupPolicyForUser(ctx, db, userID)
-}
-
-// GroupPolicyByName reads the policy and name of the group called name,
-// matched as the name's unique constraint does; nil when there is none. A
-// restore joins a restored account to its backup group's namesake here.
-func GroupPolicyByName(ctx context.Context, db interface {
-	QueryRow(context.Context, string, ...any) pgx.Row
-}, name string) (*GroupPolicy, error) {
-	policy, err := scanGroupPolicy(db.QueryRow(ctx, `
-		SELECT g.id, g.library_ids, g.max_playback_quality, g.download_allowed,
-			g.download_transcode_allowed, g.transcode_allowed, g.audio_transcode_allowed,
-			g.max_streams, g.max_transcodes, g.group_max_streams, g.group_max_transcodes, g.max_remote_stream_bitrate_kbps, g.max_local_stream_bitrate_kbps,
-			g.max_profiles, g.allowed_permissions, g.requests_allowed
-		FROM access_groups g WHERE g.name = $1`, name))
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, fmt.Errorf("loading access group %q: %w", name, err)
-	}
-	return policy, nil
 }
 
 func isGroupDuplicate(err error) bool {

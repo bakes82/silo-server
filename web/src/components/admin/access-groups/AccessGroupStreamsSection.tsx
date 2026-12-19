@@ -1,7 +1,17 @@
 import { AlertTriangle, Play } from "lucide-react";
 
+import type { GroupEvictionPolicy } from "@/api/types";
 import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { useT } from "@/i18n";
+import { TOUCH_TARGETS } from "@/lib/touchTargets";
 
 import { LimitField, ToggleRow } from "./AccessGroupFields";
 
@@ -10,6 +20,9 @@ interface AccessGroupStreamsSectionProps {
   maxTranscodes: number;
   groupMaxStreams: number;
   groupMaxTranscodes: number;
+  streamPriority: number;
+  groupEvictionPolicy: GroupEvictionPolicy;
+  groupEvictPausedFirst: boolean;
   videoTranscodeAllowed: boolean;
   audioTranscodeAllowed: boolean;
   streamsExceedGroup: boolean;
@@ -18,6 +31,9 @@ interface AccessGroupStreamsSectionProps {
   onMaxTranscodesChange: (value: number) => void;
   onGroupMaxStreamsChange: (value: number) => void;
   onGroupMaxTranscodesChange: (value: number) => void;
+  onStreamPriorityChange: (value: number) => void;
+  onGroupEvictionPolicyChange: (value: GroupEvictionPolicy) => void;
+  onGroupEvictPausedFirstChange: (value: boolean) => void;
   onVideoTranscodeAllowedChange: (value: boolean) => void;
   onAudioTranscodeAllowedChange: (value: boolean) => void;
   onOpenSimulator: () => void;
@@ -28,6 +44,9 @@ export function AccessGroupStreamsSection({
   maxTranscodes,
   groupMaxStreams,
   groupMaxTranscodes,
+  streamPriority,
+  groupEvictionPolicy,
+  groupEvictPausedFirst,
   videoTranscodeAllowed,
   audioTranscodeAllowed,
   streamsExceedGroup,
@@ -36,6 +55,9 @@ export function AccessGroupStreamsSection({
   onMaxTranscodesChange,
   onGroupMaxStreamsChange,
   onGroupMaxTranscodesChange,
+  onStreamPriorityChange,
+  onGroupEvictionPolicyChange,
+  onGroupEvictPausedFirstChange,
   onVideoTranscodeAllowedChange,
   onAudioTranscodeAllowedChange,
   onOpenSimulator,
@@ -139,6 +161,58 @@ export function AccessGroupStreamsSection({
           </Button>
         </div>
       )}
+      <div className="border-border/60 space-y-3 border-t pt-4">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <LimitField
+            id="group-stream-priority"
+            label={t("web.admin.access.groups.streams.priority")}
+            hint={t("web.admin.access.groups.streams.priorityHint")}
+            value={streamPriority}
+            onChange={onStreamPriorityChange}
+          />
+          <div className="space-y-2">
+            <Label htmlFor="group-eviction-policy">
+              {t("web.admin.access.groups.streams.evictionPolicy")}
+            </Label>
+            <Select
+              value={groupEvictionPolicy}
+              onValueChange={(value) => onGroupEvictionPolicyChange(value as GroupEvictionPolicy)}
+            >
+              <SelectTrigger id="group-eviction-policy" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent className={TOUCH_TARGETS}>
+                <SelectItem value="none">
+                  {t("web.admin.access.groups.streams.evictionNone")}
+                </SelectItem>
+                <SelectItem value="longest_remaining">
+                  {t("web.admin.access.groups.streams.evictionLongestRemaining")}
+                </SelectItem>
+                <SelectItem value="shortest_remaining">
+                  {t("web.admin.access.groups.streams.evictionShortestRemaining")}
+                </SelectItem>
+                <SelectItem value="newest_started">
+                  {t("web.admin.access.groups.streams.evictionNewestStarted")}
+                </SelectItem>
+                <SelectItem value="oldest_started">
+                  {t("web.admin.access.groups.streams.evictionOldestStarted")}
+                </SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+        <p className="text-muted-foreground text-xs">
+          {t("web.admin.access.groups.streams.priorityHelp")}
+        </p>
+        {groupEvictionPolicy !== "none" && (
+          <ToggleRow
+            label={t("web.admin.access.groups.streams.evictPausedFirst")}
+            description={t("web.admin.access.groups.streams.evictPausedFirstDescription")}
+            checked={groupEvictPausedFirst}
+            onCheckedChange={onGroupEvictPausedFirstChange}
+          />
+        )}
+      </div>
       <ToggleRow
         label={t("web.admin.access.groups.streams.videoTranscode")}
         description={t("web.admin.access.groups.streams.videoTranscodeDescription")}

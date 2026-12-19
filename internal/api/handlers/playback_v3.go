@@ -2818,6 +2818,15 @@ func (h *PlaybackHandler) startPlannedPlaybackV3(r *http.Request, userID int, pr
 	if err != nil {
 		return playback.DecisionResponseV3{}, sessionStartErrorV3(err)
 	}
+	if setter, ok := h.sessionMgr.(mediaDurationSetter); ok && effectiveFile != nil {
+		durationSeconds := effectiveFile.PreciseDuration
+		if durationSeconds <= 0 && effectiveFile.Duration > 0 {
+			durationSeconds = float64(effectiveFile.Duration)
+		}
+		if durationSeconds > 0 {
+			_ = setter.SetMediaDuration(session.ID, durationSeconds)
+		}
+	}
 	abort := func() { _ = h.stopPlaybackSessionByID(context.WithoutCancel(r.Context()), session.ID, "") }
 	if intent.partyRevision != 0 || playback.IsSurroundBitstreamConversionV3(result.Plan) {
 		// Neither a failed preparation nor a refused surround conversion has

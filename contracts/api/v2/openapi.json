@@ -1428,6 +1428,21 @@
           "download_transcode_allowed": {
             "type": "boolean"
           },
+          "group_evict_paused_first": {
+            "description": "When priority eviction is enabled, prefer evicting paused lower-priority streams before actively playing ones",
+            "type": "boolean"
+          },
+          "group_eviction_policy": {
+            "description": "Tie-breaker policy for evicting a lower-priority stream when this group's shared pool is full; none disables priority eviction",
+            "enum": [
+              "none",
+              "longest_remaining",
+              "shortest_remaining",
+              "newest_started",
+              "oldest_started"
+            ],
+            "type": "string"
+          },
           "group_max_streams": {
             "description": "Shared concurrent stream cap across all members in this group; 0 or absent means unlimited",
             "format": "int64",
@@ -1497,8 +1512,25 @@
           "name": {
             "type": "string"
           },
+          "parent_group_id": {
+            "description": "Optional parent access group ID for one-level nested sub-groups; null for top-level groups",
+            "examples": [
+              "1"
+            ],
+            "minLength": 1,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "requests_allowed": {
             "type": "boolean"
+          },
+          "stream_priority": {
+            "description": "Default stream priority for members of this group when competing for a full shared pool; higher values win",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
           },
           "transcode_allowed": {
             "type": "boolean"
@@ -1557,6 +1589,21 @@
           },
           "download_transcode_allowed": {
             "type": "boolean"
+          },
+          "group_evict_paused_first": {
+            "description": "When priority eviction is enabled, prefer evicting paused lower-priority streams first",
+            "type": "boolean"
+          },
+          "group_eviction_policy": {
+            "description": "Tie-breaker policy for evicting a lower-priority stream when this group's shared pool is full",
+            "enum": [
+              "none",
+              "longest_remaining",
+              "shortest_remaining",
+              "newest_started",
+              "oldest_started"
+            ],
+            "type": "string"
           },
           "group_max_streams": {
             "description": "Shared concurrent stream cap across all members in this group; 0 means unlimited",
@@ -1620,8 +1667,25 @@
             "minLength": 1,
             "type": "string"
           },
+          "parent_group_id": {
+            "description": "Optional parent access group ID (max depth 1); null makes this a top-level group",
+            "examples": [
+              "1"
+            ],
+            "minLength": 1,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "requests_allowed": {
             "type": "boolean"
+          },
+          "stream_priority": {
+            "description": "Default stream priority for members in this group; higher values win when evicting from a full shared pool",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
           },
           "transcode_allowed": {
             "type": "boolean"
@@ -1659,6 +1723,21 @@
           },
           "download_transcode_allowed": {
             "type": "boolean"
+          },
+          "group_evict_paused_first": {
+            "description": "When priority eviction is enabled, prefer evicting paused lower-priority streams before actively playing ones",
+            "type": "boolean"
+          },
+          "group_eviction_policy": {
+            "description": "Tie-breaker policy for evicting a lower-priority stream when this group's shared pool is full; none disables priority eviction",
+            "enum": [
+              "none",
+              "longest_remaining",
+              "shortest_remaining",
+              "newest_started",
+              "oldest_started"
+            ],
+            "type": "string"
           },
           "group_max_streams": {
             "description": "Shared concurrent stream cap across all members in this group; 0 or absent means unlimited",
@@ -1733,8 +1812,25 @@
           "name": {
             "type": "string"
           },
+          "parent_group_id": {
+            "description": "Optional parent access group ID for one-level nested sub-groups; null for top-level groups",
+            "examples": [
+              "1"
+            ],
+            "minLength": 1,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "requests_allowed": {
             "type": "boolean"
+          },
+          "stream_priority": {
+            "description": "Default stream priority for members of this group when competing for a full shared pool; higher values win",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
           },
           "transcode_allowed": {
             "type": "boolean"
@@ -2121,6 +2217,15 @@
               "user"
             ],
             "type": "string"
+          },
+          "stream_priority": {
+            "description": "Stream priority override for shared-pool preemption; null inherits the access group's default priority",
+            "format": "int64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
           },
           "transcode_allowed": {
             "type": [
@@ -2513,6 +2618,15 @@
               "user"
             ],
             "type": "string"
+          },
+          "stream_priority": {
+            "description": "Stream priority override for shared-pool preemption; null inherits the access group's default priority",
+            "format": "int64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
           },
           "transcode_allowed": {
             "type": [
@@ -5096,6 +5210,9 @@
               "max_transcodes",
               "group_max_streams",
               "group_max_transcodes",
+              "parent_group_max_streams",
+              "parent_group_max_transcodes",
+              "stream_priority",
               "max_remote_stream_bitrate_kbps",
               "max_local_stream_bitrate_kbps",
               "max_profiles",
@@ -32501,6 +32618,18 @@
             ],
             "type": "string"
           },
+          "stream_priority": {
+            "description": "Stream priority override; null inherits from the access group",
+            "examples": [
+              100
+            ],
+            "format": "int64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "transcode_allowed": {
             "description": "Override; null inherits",
             "examples": [
@@ -44955,6 +45084,15 @@
               false
             ],
             "type": "boolean"
+          },
+          "stream_priority": {
+            "description": "Effective stream priority for shared-pool preemption; higher values win",
+            "examples": [
+              0
+            ],
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
           },
           "transcode_allowed": {
             "examples": [
@@ -59011,6 +59149,15 @@
               true
             ],
             "type": "boolean"
+          },
+          "stream_priority": {
+            "description": "Default stream priority for shared-pool preemption",
+            "examples": [
+              0
+            ],
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
           },
           "transcode_allowed": {
             "examples": [

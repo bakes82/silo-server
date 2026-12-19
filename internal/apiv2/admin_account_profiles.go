@@ -59,7 +59,7 @@ func registerAdminProfiles(reg *Registry) {
 	get.Summary = "Get one profile of an account."
 	get.Description = "The profile as listProfiles reports it to its own household. 404 not_found when the profile does not belong to the account."
 	Register(reg, get, func(ctx context.Context, in *AdminProfileInput) (*ProfileOutput, error) {
-		svc, id, p := reg.adminProfilesTarget(ctx, in.ID)
+		svc, id, p := reg.adminProfilesTarget(ctx, in.ID, false)
 		if p != nil {
 			return nil, p
 		}
@@ -76,7 +76,7 @@ func registerAdminProfiles(reg *Registry) {
 	create.DefaultStatus = http.StatusCreated
 	create.Errors = append(create.Errors, http.StatusConflict)
 	Register(reg, create, func(ctx context.Context, in *AdminProfileCreateInput) (*ProfileCreatedOutput, error) {
-		svc, id, p := reg.adminProfilesTarget(ctx, in.ID)
+		svc, id, p := reg.adminProfilesTarget(ctx, in.ID, true)
 		if p != nil {
 			return nil, p
 		}
@@ -100,7 +100,7 @@ func registerAdminProfiles(reg *Registry) {
 	update.Description = "Takes the updateProfile body. Only the account can change a synced PIN. Supplying pin for a synced profile returns 403 permission_denied. For a local profile, \"pin\": null removes the profile's PIN and a new value replaces it; either ends the profile tokens issued for the old PIN and clears its wrong-attempt lockout. A name another profile on the account uses is 409 conflict. Only an update that changes avatar takes the account's avatar lock: while another write on the account's avatars holds it for 30 seconds, the update changes nothing and answers 503 dependency_unavailable with Retry-After: 30; repeat it then. 404 not_found when the profile does not belong to the account. Only the server Owner may change the Owner's or another admin account's profiles (403 permission_denied otherwise): a primary profile's PIN guards that account's admin access."
 	update.Errors = append(update.Errors, http.StatusConflict)
 	Register(reg, update, func(ctx context.Context, in *AdminProfileUpdateInput) (*ProfileOutput, error) {
-		svc, id, p := reg.adminProfilesTarget(ctx, in.ID)
+		svc, id, p := reg.adminProfilesTarget(ctx, in.ID, true)
 		if p != nil {
 			return nil, p
 		}
@@ -121,7 +121,7 @@ func registerAdminProfiles(reg *Registry) {
 	del.DefaultStatus = http.StatusNoContent
 	del.Errors = append(del.Errors, http.StatusConflict)
 	Register(reg, del, func(ctx context.Context, in *AdminProfileInput) (*struct{}, error) {
-		svc, id, p := reg.adminProfilesTarget(ctx, in.ID)
+		svc, id, p := reg.adminProfilesTarget(ctx, in.ID, true)
 		if p != nil {
 			return nil, p
 		}
@@ -175,24 +175,17 @@ func (reg *Registry) adminProfileWriteTarget(ctx context.Context, rawID ID) (int
 }
 
 // adminProfilesTarget resolves the addressed account, 404 when it does not
-// exist; the profile service then finds the profile only in that account's
-// store.
-func (reg *Registry) adminProfilesTarget(ctx context.Context, rawID ID) (ProfileService, int, *Problem) {
-	accounts, p := reg.adminAccounts()
-	if p != nil {
-		return nil, 0, p
-	}
+// exist, and enforces Owner and scoped-key protection on writes; the profile
+// service then finds the profile only in that account's store.
+func (reg *Registry) adminProfilesTarget(ctx context.Context, rawID ID, write bool) (ProfileService, int, *Problem) {
 	if reg.deps.Profiles == nil {
 		return nil, 0, unavailable("profile")
 	}
-	id, p := adminAccountID(rawID)
+	view, p := reg.adminTargetAccount(ctx, rawID, write)
 	if p != nil {
 		return nil, 0, p
 	}
-	if _, err := accounts.GetAdminAccount(ctx, id); err != nil {
-		return nil, 0, adminAccountError(err)
-	}
-	return reg.deps.Profiles, id, nil
+	return reg.deps.Profiles, view.User.ID, nil
 }
 
 func profileOutputOf(view handlers.ProfileView) (*ProfileOutput, error) {

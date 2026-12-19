@@ -18,6 +18,7 @@ export type PolicyRowKey =
   | "libraries"
   | "maxQuality"
   | "maxStreams"
+  | "streamPriority"
   | "videoTranscoding"
   | "audioTranscoding"
   | "remoteBitrate"
@@ -57,6 +58,8 @@ function rowOverridden(user: AdminUser, row: PolicyRowKey): boolean {
       return user.max_playback_quality !== null;
     case "maxStreams":
       return user.max_streams !== null;
+    case "streamPriority":
+      return user.stream_priority !== null;
     case "videoTranscoding":
       return user.transcode_allowed !== null || user.max_transcodes !== null;
     case "audioTranscoding":
@@ -177,6 +180,8 @@ function inheritedValue(
       return inline(hints.max_streams, (n) =>
         n === 0 ? t("web.admin.users.detail.access.inline.unlimited") : String(n),
       );
+    case "streamPriority":
+      return inline(hints.stream_priority, String);
     case "videoTranscoding":
       return hints.transcode_allowed === undefined || hints.max_transcodes === undefined
         ? undefined
@@ -206,6 +211,7 @@ const POLICY_ROWS: PolicyRowKey[] = [
   "libraries",
   "maxQuality",
   "maxStreams",
+  "streamPriority",
   "videoTranscoding",
   "audioTranscoding",
   "remoteBitrate",

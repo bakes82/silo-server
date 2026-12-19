@@ -233,7 +233,16 @@ function AccessGroupsPage() {
       {groups.data && groups.data.length > 0 && (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
           {groups.data.map((group) => (
-            <AccessGroupCard key={group.id} group={group} onClick={() => select(group.id)} />
+            <AccessGroupCard
+              key={group.id}
+              group={group}
+              parentName={
+                group.parent_group_id === null
+                  ? undefined
+                  : groups.data.find((candidate) => candidate.id === group.parent_group_id)?.name
+              }
+              onClick={() => select(group.id)}
+            />
           ))}
         </div>
       )}
@@ -241,7 +250,15 @@ function AccessGroupsPage() {
   );
 }
 
-function AccessGroupCard({ group, onClick }: { group: AccessGroup; onClick: () => void }) {
+function AccessGroupCard({
+  group,
+  parentName,
+  onClick,
+}: {
+  group: AccessGroup;
+  parentName?: string;
+  onClick: () => void;
+}) {
   const t = useT();
   const requestLimit = useRequestGroupLimit(Number(group.id));
   // The group's own request approval and limit, when it sets any; a group
@@ -287,6 +304,12 @@ function AccessGroupCard({ group, onClick }: { group: AccessGroup; onClick: () =
           }),
         ]
       : []),
+    ...(group.stream_priority > 0
+      ? [t("web.admin.access.groups.card.priority", { priority: group.stream_priority })]
+      : []),
+    ...(group.group_eviction_policy !== "none"
+      ? [t("web.admin.access.groups.card.evictionOn")]
+      : []),
     group.requests_allowed
       ? t("web.admin.access.groups.card.requestsOn")
       : t("web.admin.access.groups.card.requestsOff"),
@@ -310,6 +333,11 @@ function AccessGroupCard({ group, onClick }: { group: AccessGroup; onClick: () =
             {group.is_default && (
               <span className="border-border text-muted-foreground shrink-0 rounded-full border px-2 py-0.5 text-[0.625rem] font-medium tracking-wide uppercase">
                 {t("web.admin.access.groups.card.default")}
+              </span>
+            )}
+            {parentName && (
+              <span className="border-border text-muted-foreground shrink-0 rounded-full border px-2 py-0.5 text-[0.625rem] font-medium">
+                {t("web.admin.access.groups.card.subGroupOf", { parent: parentName })}
               </span>
             )}
           </div>

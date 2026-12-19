@@ -87,7 +87,15 @@ func (h *AdminHandler) adminAccountGroup(ctx context.Context, user *models.User)
 	if err != nil {
 		return nil, 0, err
 	}
-	return new(group.Policy()), group.Revision, nil
+	policy := group.Policy()
+	if group.ParentGroupID != nil {
+		parent, err := h.AccessGroups.Get(ctx, *group.ParentGroupID)
+		if err != nil {
+			return nil, 0, err
+		}
+		policy = access.ClampChildGroupPolicy(policy, parent.Policy())
+	}
+	return new(policy), group.Revision, nil
 }
 func adminAccountTransactionGroup(ctx context.Context, tx pgx.Tx, user *models.User) (*access.GroupPolicy, int64, error) {
 	if user.Role == roleAdmin || user.AccessGroupID == nil {
@@ -169,6 +177,9 @@ func (h *AdminHandler) CreateAdminAccount(ctx context.Context, input auth.Create
 	if err := validateStreamLimits(input.User.MaxStreams, input.User.MaxTranscodes); err != nil {
 		return 0, fieldError("max_streams", err.Error())
 	}
+	if input.User.StreamPriority != nil && *input.User.StreamPriority < 0 {
+		return 0, fieldError("stream_priority", "Must be 0 or positive")
+	}
 	if input.User.MaxRemoteStreamBitrateKbps != nil && *input.User.MaxRemoteStreamBitrateKbps < 0 {
 		return 0, fieldError("max_remote_stream_bitrate_kbps", "Must be 0 (unlimited) or positive")
 	}
@@ -240,6 +251,9 @@ func (h *AdminHandler) UpdateAdminAccount(ctx context.Context, id int, revision,
 	}
 	if err := validateStreamLimits(input.MaxStreams.Value, input.MaxTranscodes.Value); err != nil {
 		return 0, fieldError("max_streams", err.Error())
+	}
+	if input.StreamPriority.Value != nil && *input.StreamPriority.Value < 0 {
+		return 0, fieldError("stream_priority", "Must be 0 or positive")
 	}
 	if input.MaxRemoteStreamBitrateKbps.Value != nil && *input.MaxRemoteStreamBitrateKbps.Value < 0 {
 		return 0, fieldError("max_remote_stream_bitrate_kbps", "Must be 0 (unlimited) or positive")

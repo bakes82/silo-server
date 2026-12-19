@@ -84,36 +84,50 @@ func TestActionParityPlaybackAdmission(t *testing.T) {
 						for _, groupActiveStreams := range []int{0, 2} {
 							for _, groupMaxTranscodes := range []int{0, 1} {
 								for _, groupActiveTranscodes := range []int{0, 1} {
-									for _, requested := range []string{policy.RequestedActionDirectPlay, policy.RequestedActionTranscode} {
-										limits := playback.SessionLimits{
-											MaxStreams:         maxStreams,
-											MaxTranscodes:      maxTranscodes,
-											GroupMaxStreams:    groupMaxStreams,
-											GroupMaxTranscodes: groupMaxTranscodes,
-										}
-										input := policy.ActionInput{
-											SchemaVersion:                1,
-											Action:                       policy.ActionPlaybackAdmission,
-											UserID:                       42,
-											MaxStreams:                   limits.MaxStreams,
-											MaxTranscodes:                limits.MaxTranscodes,
-											GroupMaxStreams:              limits.GroupMaxStreams,
-											GroupMaxTranscodes:           limits.GroupMaxTranscodes,
-											TranscodeAllowed:             true,
-											CurrentActiveStreams:         activeStreams,
-											CurrentActiveTranscodes:      activeTranscodes,
-											CurrentGroupActiveStreams:    groupActiveStreams,
-											CurrentGroupActiveTranscodes: groupActiveTranscodes,
-											RequestedAction:              requested,
-										}
-										decision, _, err := pdp.CheckAction(ctx, input)
-										if err != nil {
-											t.Fatalf("CheckAction(playback_admission) error: %v", err)
-										}
-										want := legacyAdmissionAllowed(limits, activeStreams, activeTranscodes, groupActiveStreams, groupActiveTranscodes, requested)
-										if decision.Allowed != want {
-											t.Fatalf("playback allowed = %v, want %v for limits=%+v streams=%d transcodes=%d groupStreams=%d groupTranscodes=%d requested=%s reason=%q",
-												decision.Allowed, want, limits, activeStreams, activeTranscodes, groupActiveStreams, groupActiveTranscodes, requested, decision.Reason)
+									for _, parentMaxStreams := range []int{0, 3} {
+										for _, parentActiveStreams := range []int{0, 3} {
+											for _, parentMaxTranscodes := range []int{0, 2} {
+												for _, parentActiveTranscodes := range []int{0, 2} {
+													for _, requested := range []string{policy.RequestedActionDirectPlay, policy.RequestedActionTranscode} {
+														limits := playback.SessionLimits{
+															MaxStreams:               maxStreams,
+															MaxTranscodes:            maxTranscodes,
+															GroupMaxStreams:          groupMaxStreams,
+															GroupMaxTranscodes:       groupMaxTranscodes,
+															ParentGroupMaxStreams:    parentMaxStreams,
+															ParentGroupMaxTranscodes: parentMaxTranscodes,
+														}
+														input := policy.ActionInput{
+															SchemaVersion:                      1,
+															Action:                             policy.ActionPlaybackAdmission,
+															UserID:                             42,
+															MaxStreams:                         limits.MaxStreams,
+															MaxTranscodes:                      limits.MaxTranscodes,
+															GroupMaxStreams:                    limits.GroupMaxStreams,
+															GroupMaxTranscodes:                 limits.GroupMaxTranscodes,
+															ParentGroupMaxStreams:              limits.ParentGroupMaxStreams,
+															ParentGroupMaxTranscodes:           limits.ParentGroupMaxTranscodes,
+															TranscodeAllowed:                   true,
+															CurrentActiveStreams:               activeStreams,
+															CurrentActiveTranscodes:            activeTranscodes,
+															CurrentGroupActiveStreams:          groupActiveStreams,
+															CurrentGroupActiveTranscodes:       groupActiveTranscodes,
+															CurrentParentGroupActiveStreams:    parentActiveStreams,
+															CurrentParentGroupActiveTranscodes: parentActiveTranscodes,
+															RequestedAction:                    requested,
+														}
+														decision, _, err := pdp.CheckAction(ctx, input)
+														if err != nil {
+															t.Fatalf("CheckAction(playback_admission) error: %v", err)
+														}
+														want := legacyAdmissionAllowed(limits, activeStreams, activeTranscodes, groupActiveStreams, groupActiveTranscodes, parentActiveStreams, parentActiveTranscodes, requested)
+														if decision.Allowed != want {
+															t.Fatalf("playback allowed = %v, want %v for limits=%+v streams=%d transcodes=%d groupStreams=%d groupTranscodes=%d parentStreams=%d parentTranscodes=%d requested=%s reason=%q",
+																decision.Allowed, want, limits, activeStreams, activeTranscodes, groupActiveStreams, groupActiveTranscodes, parentActiveStreams, parentActiveTranscodes, requested, decision.Reason)
+														}
+													}
+												}
+											}
 										}
 									}
 								}
@@ -126,7 +140,7 @@ func TestActionParityPlaybackAdmission(t *testing.T) {
 	}
 }
 
-func legacyAdmissionAllowed(limits playback.SessionLimits, activeStreams, activeTranscodes, groupActiveStreams, groupActiveTranscodes int, requested string) bool {
+func legacyAdmissionAllowed(limits playback.SessionLimits, activeStreams, activeTranscodes, groupActiveStreams, groupActiveTranscodes, parentActiveStreams, parentActiveTranscodes int, requested string) bool {
 	if limits.MaxStreams > 0 && activeStreams >= limits.MaxStreams {
 		return false
 	}
@@ -137,6 +151,12 @@ func legacyAdmissionAllowed(limits playback.SessionLimits, activeStreams, active
 		return false
 	}
 	if requested == policy.RequestedActionTranscode && limits.GroupMaxTranscodes > 0 && groupActiveTranscodes >= limits.GroupMaxTranscodes {
+		return false
+	}
+	if limits.ParentGroupMaxStreams > 0 && parentActiveStreams >= limits.ParentGroupMaxStreams {
+		return false
+	}
+	if requested == policy.RequestedActionTranscode && limits.ParentGroupMaxTranscodes > 0 && parentActiveTranscodes >= limits.ParentGroupMaxTranscodes {
 		return false
 	}
 	return true

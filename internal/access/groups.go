@@ -19,44 +19,60 @@ type GroupPolicyProvider interface {
 // field has a group counterpart here; the group value applies to each member
 // whose own field is unset (inherits).
 type GroupPolicy struct {
-	ID                         int64
-	LibraryIDs                 []int // nil = unrestricted
-	MaxPlaybackQuality         string
-	DownloadAllowed            bool
-	DownloadTranscodeAllowed   bool
-	TranscodeAllowed           bool
-	AudioTranscodeAllowed      bool
-	MaxStreams                 int // 0 = no cap
-	MaxTranscodes              int
-	GroupMaxStreams            int      // shared across all members in this group; 0 = no cap
-	GroupMaxTranscodes         int      // shared across all members in this group; 0 = no cap
-	MaxRemoteStreamBitrateKbps int      // 0 = unlimited
-	MaxLocalStreamBitrateKbps  int      // 0 = unlimited
-	MaxProfiles                int      // household profiles per account; at least 1
-	AllowedPermissions         []string // nil = all assignable
-	RequestsAllowed            bool
+	ID                          int64
+	ParentGroupID               *int64 // nil for top-level groups; non-nil for 1-level child sub-groups
+	LibraryIDs                  []int  // nil = unrestricted
+	MaxPlaybackQuality          string
+	DownloadAllowed             bool
+	DownloadTranscodeAllowed    bool
+	TranscodeAllowed            bool
+	AudioTranscodeAllowed       bool
+	MaxStreams                  int // 0 = no cap
+	MaxTranscodes               int
+	GroupMaxStreams             int // shared across all members in this group; 0 = no cap
+	GroupMaxTranscodes          int // shared across all members in this group; 0 = no cap
+	ParentGroupMaxStreams       int // parent shared stream pool when nested; 0 = no cap
+	ParentGroupMaxTranscodes    int // parent shared transcode pool when nested; 0 = no cap
+	StreamPriority              int // default numeric playback priority; higher wins preemption
+	GroupEvictionPolicy         string
+	GroupEvictPausedFirst       bool
+	ParentGroupEvictionPolicy   string
+	ParentGroupEvictPausedFirst bool
+	MaxRemoteStreamBitrateKbps  int      // 0 = unlimited
+	MaxLocalStreamBitrateKbps   int      // 0 = unlimited
+	MaxProfiles                 int      // household profiles per account; at least 1
+	AllowedPermissions          []string // nil = all assignable
+	RequestsAllowed             bool
 }
 
 // EffectiveUserPolicy is the fully resolved policy for an account: every field
 // carries a concrete value (user override when set, otherwise the group value,
 // otherwise the permissive no-group default).
 type EffectiveUserPolicy struct {
-	LibraryIDs                 []int // nil = unrestricted
-	MaxPlaybackQuality         string
-	DownloadAllowed            bool
-	DownloadTranscodeAllowed   bool
-	TranscodeAllowed           bool
-	AudioTranscodeAllowed      bool
-	MaxStreams                 int
-	MaxTranscodes              int
-	AccessGroupID              int64 // 0 when ungrouped or admin
-	GroupMaxStreams            int   // shared across all members in AccessGroupID; 0 = no cap
-	GroupMaxTranscodes         int   // shared across all members in AccessGroupID; 0 = no cap
-	MaxRemoteStreamBitrateKbps int
-	MaxLocalStreamBitrateKbps  int
-	MaxProfiles                int
-	Permissions                []string
-	RequestsAllowed            bool
+	LibraryIDs                  []int // nil = unrestricted
+	MaxPlaybackQuality          string
+	DownloadAllowed             bool
+	DownloadTranscodeAllowed    bool
+	TranscodeAllowed            bool
+	AudioTranscodeAllowed       bool
+	MaxStreams                  int
+	MaxTranscodes               int
+	AccessGroupID               int64 // 0 when ungrouped or admin
+	ParentAccessGroupID         int64 // 0 when top-level, ungrouped, or admin
+	GroupMaxStreams             int   // shared across all members in AccessGroupID; 0 = no cap
+	GroupMaxTranscodes          int   // shared across all members in AccessGroupID; 0 = no cap
+	ParentGroupMaxStreams       int   // shared across all members in ParentAccessGroupID; 0 = no cap
+	ParentGroupMaxTranscodes    int   // shared across all members in ParentAccessGroupID; 0 = no cap
+	StreamPriority              int   // effective numeric playback priority; higher wins preemption
+	GroupEvictionPolicy         string
+	GroupEvictPausedFirst       bool
+	ParentGroupEvictionPolicy   string
+	ParentGroupEvictPausedFirst bool
+	MaxRemoteStreamBitrateKbps  int
+	MaxLocalStreamBitrateKbps   int
+	MaxProfiles                 int
+	Permissions                 []string
+	RequestsAllowed             bool
 }
 
 // AdminPolicy is the policy under an admin account's own overrides: full
@@ -149,6 +165,7 @@ func ApplyGroupPolicy(user *models.User, group *GroupPolicy) EffectiveUserPolicy
 		AudioTranscodeAllowed:      inheritBool(user.AudioTranscodeAllowed, base.AudioTranscodeAllowed),
 		MaxStreams:                 inheritInt(user.MaxStreams, base.MaxStreams),
 		MaxTranscodes:              inheritInt(user.MaxTranscodes, base.MaxTranscodes),
+		StreamPriority:             inheritInt(user.StreamPriority, base.StreamPriority),
 		MaxRemoteStreamBitrateKbps: inheritInt(user.MaxRemoteStreamBitrateKbps, base.MaxRemoteStreamBitrateKbps),
 		MaxLocalStreamBitrateKbps:  inheritInt(user.MaxLocalStreamBitrateKbps, base.MaxLocalStreamBitrateKbps),
 		MaxProfiles:                inheritInt(user.MaxProfiles, base.MaxProfiles),
@@ -162,6 +179,23 @@ func ApplyGroupPolicy(user *models.User, group *GroupPolicy) EffectiveUserPolicy
 		}
 		if group.GroupMaxTranscodes > 0 {
 			effective.GroupMaxTranscodes = group.GroupMaxTranscodes
+		}
+		if ep := normalizeGroupEvictionOrNone(group.GroupEvictionPolicy); ep != GroupEvictionNone {
+			effective.GroupEvictionPolicy = ep
+			effective.GroupEvictPausedFirst = group.GroupEvictPausedFirst
+		}
+		if group.ParentGroupID != nil && *group.ParentGroupID > 0 {
+			effective.ParentAccessGroupID = *group.ParentGroupID
+			if group.ParentGroupMaxStreams > 0 {
+				effective.ParentGroupMaxStreams = group.ParentGroupMaxStreams
+			}
+			if group.ParentGroupMaxTranscodes > 0 {
+				effective.ParentGroupMaxTranscodes = group.ParentGroupMaxTranscodes
+			}
+			if pep := normalizeGroupEvictionOrNone(group.ParentGroupEvictionPolicy); pep != GroupEvictionNone {
+				effective.ParentGroupEvictionPolicy = pep
+				effective.ParentGroupEvictPausedFirst = group.ParentGroupEvictPausedFirst
+			}
 		}
 		if group.AllowedPermissions != nil {
 			effective.Permissions = intersectStrings(user.Permissions, group.AllowedPermissions)
@@ -315,6 +349,11 @@ func WiderThan(policy, limit EffectiveUserPolicy) []PolicyWidening {
 	capped("max_transcodes", policy.MaxTranscodes, limit.MaxTranscodes)
 	capped("group_max_streams", policy.GroupMaxStreams, limit.GroupMaxStreams)
 	capped("group_max_transcodes", policy.GroupMaxTranscodes, limit.GroupMaxTranscodes)
+	capped("parent_group_max_streams", policy.ParentGroupMaxStreams, limit.ParentGroupMaxStreams)
+	capped("parent_group_max_transcodes", policy.ParentGroupMaxTranscodes, limit.ParentGroupMaxTranscodes)
+	if policy.StreamPriority > limit.StreamPriority {
+		add("stream_priority", strconv.Itoa(policy.StreamPriority), strconv.Itoa(limit.StreamPriority))
+	}
 	capped("max_remote_stream_bitrate_kbps", policy.MaxRemoteStreamBitrateKbps, limit.MaxRemoteStreamBitrateKbps)
 	capped("max_local_stream_bitrate_kbps", policy.MaxLocalStreamBitrateKbps, limit.MaxLocalStreamBitrateKbps)
 	if policy.MaxProfiles > limit.MaxProfiles {

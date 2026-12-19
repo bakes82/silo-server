@@ -562,6 +562,45 @@ describe("AdminAccessGroups", () => {
       "Allowed: Carol started a direct play stream.",
     );
   });
+
+  it("saves stream priority and simulates VIP priority preemption", async () => {
+    group = {
+      ...GROUP,
+      max_streams: 0,
+      group_max_streams: 2,
+      stream_priority: 100,
+      group_eviction_policy: "longest_remaining",
+      group_evict_paused_first: true,
+    };
+    renderPage();
+    const card = await screen.findByRole("button", { name: /Kids/ });
+    expect(card).toHaveTextContent("Priority 100");
+    expect(card).toHaveTextContent("Priority eviction");
+
+    fireEvent.click(card);
+    const priorityInput = await screen.findByLabelText("Default stream priority");
+    expect(priorityInput).toHaveValue(100);
+    fireEvent.change(priorityInput, { target: { value: "120" } });
+
+    // Open simulator before saving: Alice (120) fills 2/2 streams, then VIP Carol (130) preempts 1 stream.
+    fireEvent.click(screen.getByRole("button", { name: "Simulate limits" }));
+    const [aliceDirect, , carolDirect] = await screen.findAllByRole("button", { name: "+ Direct" });
+    fireEvent.click(aliceDirect!);
+    fireEvent.click(aliceDirect!);
+    fireEvent.click(carolDirect!);
+    expect(screen.getByRole("status")).toHaveTextContent("Preempted Alice");
+    expect(screen.getByRole("status")).toHaveTextContent("Carol (priority 130)");
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    await waitFor(() => {
+      expect(putBody).toMatchObject({
+        stream_priority: 120,
+        group_eviction_policy: "longest_remaining",
+        group_evict_paused_first: true,
+      });
+    });
+  });
 });
 
 /** The 412 a stale write gets; `headers` adds to the problem content type. */

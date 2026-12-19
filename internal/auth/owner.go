@@ -174,6 +174,7 @@ func changesAccessPolicy(target *models.User, input models.UpdateUserInput) bool
 		changesOverride(input.MaxPlaybackQuality, target.MaxPlaybackQuality) ||
 		changesOverride(input.MaxStreams, target.MaxStreams) ||
 		changesOverride(input.MaxTranscodes, target.MaxTranscodes) ||
+		changesOverride(input.StreamPriority, target.StreamPriority) ||
 		changesOverride(input.MaxRemoteStreamBitrateKbps, target.MaxRemoteStreamBitrateKbps) ||
 		changesOverride(input.MaxLocalStreamBitrateKbps, target.MaxLocalStreamBitrateKbps) ||
 		changesOverride(input.MaxProfiles, target.MaxProfiles) ||

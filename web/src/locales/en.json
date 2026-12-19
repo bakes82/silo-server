@@ -4771,6 +4771,12 @@
       "value": "Downloads on"
     }
   ],
+  "web.admin.access.groups.card.evictionOn": [
+    {
+      "type": 0,
+      "value": "Priority eviction"
+    }
+  ],
   "web.admin.access.groups.card.groupStreams": [
     {
       "type": 6,
@@ -4907,6 +4913,16 @@
       "pluralType": "cardinal"
     }
   ],
+  "web.admin.access.groups.card.priority": [
+    {
+      "type": 0,
+      "value": "Priority "
+    },
+    {
+      "type": 1,
+      "value": "priority"
+    }
+  ],
   "web.admin.access.groups.card.requestsOff": [
     {
       "type": 0,
@@ -4993,6 +5009,16 @@
       },
       "offset": 0,
       "pluralType": "cardinal"
+    }
+  ],
+  "web.admin.access.groups.card.subGroupOf": [
+    {
+      "type": 0,
+      "value": "Sub-group of "
+    },
+    {
+      "type": 1,
+      "value": "parent"
     }
   ],
   "web.admin.access.groups.changes.allPermissions": [
@@ -5129,6 +5155,12 @@
     {
       "type": 0,
       "value": "Requests"
+    }
+  ],
+  "web.admin.access.groups.changes.streamPriority": [
+    {
+      "type": 0,
+      "value": "Default stream priority"
     }
   ],
   "web.admin.access.groups.changes.unlimited": [
@@ -5909,6 +5941,72 @@
       "value": "New group"
     }
   ],
+  "web.admin.access.groups.parent.cannotBeDefault": [
+    {
+      "type": 0,
+      "value": "Sub-groups cannot be set as the server default group."
+    }
+  ],
+  "web.admin.access.groups.parent.ceilingSummary": [
+    {
+      "type": 0,
+      "value": "Parent ceiling ("
+    },
+    {
+      "type": 1,
+      "value": "parent"
+    },
+    {
+      "type": 0,
+      "value": "): group streams "
+    },
+    {
+      "type": 1,
+      "value": "streams"
+    },
+    {
+      "type": 0,
+      "value": ", group transcodes "
+    },
+    {
+      "type": 1,
+      "value": "transcodes"
+    },
+    {
+      "type": 0,
+      "value": "."
+    }
+  ],
+  "web.admin.access.groups.parent.help": [
+    {
+      "type": 0,
+      "value": "Nest under a top-level group (1 level max) to share its pool ceiling and tighten settings for a sub-tier."
+    }
+  ],
+  "web.admin.access.groups.parent.label": [
+    {
+      "type": 0,
+      "value": "Parent access group"
+    }
+  ],
+  "web.admin.access.groups.parent.lockedDefault": [
+    {
+      "type": 0,
+      "value": "The server default group must stay top-level."
+    }
+  ],
+  "web.admin.access.groups.parent.lockedHasChildren": [
+    {
+      "type": 0,
+      "value": "Groups that have sub-groups cannot be nested under another parent."
+    }
+  ],
+  "web.admin.access.groups.parent.none": [
+    {
+      "type": 0,
+      "value": "None (top-level group)"
+    }
+  ],
   "web.admin.access.groups.permissions.allowAll": [
     {
       "type": 0,
@@ -6139,6 +6237,54 @@
       "value": "Members may play items that need audio conversion without video encoding."
     }
   ],
+  "web.admin.access.groups.streams.evictPausedFirst": [
+    {
+      "type": 0,
+      "value": "Evict paused streams first"
+    }
+  ],
+  "web.admin.access.groups.streams.evictPausedFirstDescription": [
+    {
+      "type": 0,
+      "value": "Among lowest-priority active streams, stop paused ones before actively playing ones."
+    }
+  ],
+  "web.admin.access.groups.streams.evictionLongestRemaining": [
+    {
+      "type": 0,
+      "value": "Evict lowest priority (longest time remaining)"
+    }
+  ],
+  "web.admin.access.groups.streams.evictionNewestStarted": [
+    {
+      "type": 0,
+      "value": "Evict lowest priority (most recently started)"
+    }
+  ],
+  "web.admin.access.groups.streams.evictionNone": [
+    {
+      "type": 0,
+      "value": "Block new stream (eviction off)"
+    }
+  ],
+  "web.admin.access.groups.streams.evictionOldestStarted": [
+    {
+      "type": 0,
+      "value": "Evict lowest priority (oldest running)"
+    }
+  ],
+  "web.admin.access.groups.streams.evictionPolicy": [
+    {
+      "type": 0,
+      "value": "When group pool is full"
+    }
+  ],
+  "web.admin.access.groups.streams.evictionShortestRemaining": [
+    {
+      "type": 0,
+      "value": "Evict lowest priority (shortest time remaining)"
+    }
+  ],
   "web.admin.access.groups.streams.groupMax": [
     {
       "type": 0,
@@ -6229,6 +6375,24 @@
     {
       "type": 0,
       "value": "Default limit for each member account individually, unless overridden on that account."
+    }
+  ],
+  "web.admin.access.groups.streams.priority": [
+    {
+      "type": 0,
+      "value": "Default stream priority"
+    }
+  ],
+  "web.admin.access.groups.streams.priorityHelp": [
+    {
+      "type": 0,
+      "value": "Higher priority members can preempt lower-priority streams when priority eviction is enabled. Individual accounts can override this value."
+    }
+  ],
+  "web.admin.access.groups.streams.priorityHint": [
+    {
+      "type": 0,
+      "value": "Higher wins (e.g. 100, 110)"
     }
   ],
   "web.admin.access.groups.streams.simulate": [
@@ -6381,6 +6545,50 @@
       "value": ") — group_max_transcodes_exceeded."
     }
   ],
+  "web.admin.access.groups.streams.simulator.deniedNoLowerPriority": [
+    {
+      "type": 0,
+      "value": "Denied (group_max_streams_exceeded): pool is full and no active stream has strictly lower priority than "
+    },
+    {
+      "type": 1,
+      "value": "member"
+    },
+    {
+      "type": 0,
+      "value": " ("
+    },
+    {
+      "type": 1,
+      "value": "priority"
+    },
+    {
+      "type": 0,
+      "value": ")."
+    }
+  ],
+  "web.admin.access.groups.streams.simulator.deniedNoLowerPriorityTranscode": [
+    {
+      "type": 0,
+      "value": "Denied (group_max_transcodes_exceeded): transcode pool is full and no active transcode has strictly lower priority than "
+    },
+    {
+      "type": 1,
+      "value": "member"
+    },
+    {
+      "type": 0,
+      "value": " ("
+    },
+    {
+      "type": 1,
+      "value": "priority"
+    },
+    {
+      "type": 0,
+      "value": ")."
+    }
+  ],
   "web.admin.access.groups.streams.simulator.deniedTranscodeDisabled": [
     {
       "type": 0,
@@ -6461,6 +6669,108 @@
       "value": "Test how this group's per-account limits and shared group pool work together when multiple members start streams at the same time."
     }
   ],
+  "web.admin.access.groups.streams.simulator.evictedDirect": [
+    {
+      "type": 0,
+      "value": "Preempted "
+    },
+    {
+      "type": 1,
+      "value": "victim"
+    },
+    {
+      "type": 0,
+      "value": "'s "
+    },
+    {
+      "type": 1,
+      "value": "stream"
+    },
+    {
+      "type": 0,
+      "value": " (priority "
+    },
+    {
+      "type": 1,
+      "value": "victimPriority"
+    },
+    {
+      "type": 0,
+      "value": ") so "
+    },
+    {
+      "type": 1,
+      "value": "member"
+    },
+    {
+      "type": 0,
+      "value": " (priority "
+    },
+    {
+      "type": 1,
+      "value": "memberPriority"
+    },
+    {
+      "type": 0,
+      "value": ") could start a direct stream."
+    }
+  ],
+  "web.admin.access.groups.streams.simulator.evictedTranscode": [
+    {
+      "type": 0,
+      "value": "Preempted "
+    },
+    {
+      "type": 1,
+      "value": "victim"
+    },
+    {
+      "type": 0,
+      "value": "'s "
+    },
+    {
+      "type": 1,
+      "value": "stream"
+    },
+    {
+      "type": 0,
+      "value": " (priority "
+    },
+    {
+      "type": 1,
+      "value": "victimPriority"
+    },
+    {
+      "type": 0,
+      "value": ") so "
+    },
+    {
+      "type": 1,
+      "value": "member"
+    },
+    {
+      "type": 0,
+      "value": " (priority "
+    },
+    {
+      "type": 1,
+      "value": "memberPriority"
+    },
+    {
+      "type": 0,
+      "value": ") could start a transcode."
+    }
+  ],
+  "web.admin.access.groups.streams.simulator.evictionMode": [
+    {
+      "type": 0,
+      "value": "Priority eviction: "
+    },
+    {
+      "type": 1,
+      "value": "mode"
+    }
+  ],
   "web.admin.access.groups.streams.simulator.groupStreamsMeter": [
     {
       "type": 0,
@@ -6477,6 +6787,74 @@
     {
       "type": 0,
       "value": "Start a direct play or transcode for any sample member to see whether Silo admits or denies it."
+    }
+  ],
+  "web.admin.access.groups.streams.simulator.parentPoolBanner": [
+    {
+      "type": 0,
+      "value": "Parent pool ("
+    },
+    {
+      "type": 1,
+      "value": "parent"
+    },
+    {
+      "type": 0,
+      "value": "): "
+    },
+    {
+      "type": 1,
+      "value": "used"
+    },
+    {
+      "type": 0,
+      "value": " / "
+    },
+    {
+      "type": 1,
+      "value": "cap"
+    },
+    {
+      "type": 0,
+      "value": " streams · "
+    },
+    {
+      "type": 1,
+      "value": "transcodesUsed"
+    },
+    {
+      "type": 0,
+      "value": " / "
+    },
+    {
+      "type": 1,
+      "value": "transcodesCap"
+    },
+    {
+      "type": 0,
+      "value": " transcodes"
+    }
+  ],
+  "web.admin.access.groups.streams.simulator.pausedBadge": [
+    {
+      "type": 0,
+      "value": "Paused"
+    }
+  ],
+  "web.admin.access.groups.streams.simulator.priorityAria": [
+    {
+      "type": 0,
+      "value": "Stream priority for "
+    },
+    {
+      "type": 1,
+      "value": "member"
+    }
+  ],
+  "web.admin.access.groups.streams.simulator.priorityLabel": [
+    {
+      "type": 0,
+      "value": "Priority"
     }
   ],
   "web.admin.access.groups.streams.simulator.reset": [
@@ -6505,10 +6883,50 @@
       "value": "."
     }
   ],
+  "web.admin.access.groups.streams.simulator.streamChipDirect": [
+    {
+      "type": 0,
+      "value": "Direct · "
+    },
+    {
+      "type": 1,
+      "value": "minutes"
+    },
+    {
+      "type": 0,
+      "value": "m left"
+    }
+  ],
+  "web.admin.access.groups.streams.simulator.streamChipTranscode": [
+    {
+      "type": 0,
+      "value": "Transcode · "
+    },
+    {
+      "type": 1,
+      "value": "minutes"
+    },
+    {
+      "type": 0,
+      "value": "m left"
+    }
+  ],
   "web.admin.access.groups.streams.simulator.title": [
     {
       "type": 0,
       "value": "Simulate stream limits"
+    }
+  ],
+  "web.admin.access.groups.streams.simulator.togglePause": [
+    {
+      "type": 0,
+      "value": "Pause"
+    }
+  ],
+  "web.admin.access.groups.streams.simulator.toggleResume": [
+    {
+      "type": 0,
+      "value": "Resume"
     }
   ],
   "web.admin.access.groups.streams.simulator.unlimited": [
@@ -18348,6 +18766,30 @@
             }
           ]
         },
+        "parent_group_max_streams": {
+          "value": [
+            {
+              "type": 0,
+              "value": "parent group streams at once"
+            }
+          ]
+        },
+        "parent_group_max_transcodes": {
+          "value": [
+            {
+              "type": 0,
+              "value": "parent group transcodes at once"
+            }
+          ]
+        },
+        "stream_priority": {
+          "value": [
+            {
+              "type": 0,
+              "value": "stream priority"
+            }
+          ]
+        },
         "max_remote_stream_bitrate_kbps": {
           "value": [
             {
@@ -18505,6 +18947,30 @@
             {
               "type": 0,
               "value": "shared group transcodes at once"
+            }
+          ]
+        },
+        "parent_group_max_streams": {
+          "value": [
+            {
+              "type": 0,
+              "value": "parent group streams at once"
+            }
+          ]
+        },
+        "parent_group_max_transcodes": {
+          "value": [
+            {
+              "type": 0,
+              "value": "parent group transcodes at once"
+            }
+          ]
+        },
+        "stream_priority": {
+          "value": [
+            {
+              "type": 0,
+              "value": "stream priority"
             }
           ]
         },
@@ -93220,6 +93686,24 @@
     {
       "type": 0,
       "value": "Streams from outside your network"
+    }
+  ],
+  "web.admin.users.detail.access.playback.streamPriority": [
+    {
+      "type": 0,
+      "value": "Stream priority"
+    }
+  ],
+  "web.admin.users.detail.access.playback.streamPriorityHint": [
+    {
+      "type": 0,
+      "value": "0 = standard; higher wins when shared pool is full"
+    }
+  ],
+  "web.admin.users.detail.access.playback.streamPriorityInvalid": [
+    {
+      "type": 0,
+      "value": "Enter 0 or a whole number"
     }
   ],
   "web.admin.users.detail.access.playback.streams": [

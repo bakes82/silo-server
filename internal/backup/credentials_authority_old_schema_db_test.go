@@ -106,18 +106,28 @@ func TestCarryAuthorityOnASchemaWithoutGroupStreamPoolsDB(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Simulate an unmigrated backup where the group pool columns do not exist.
-	if _, err := tx.Exec(ctx, `ALTER TABLE access_groups DROP COLUMN group_max_streams, DROP COLUMN group_max_transcodes`); err != nil {
+	// Simulate an unmigrated backup where the group pool, hierarchy, and
+	// stream priority columns do not exist yet.
+	if _, err := tx.Exec(ctx, `ALTER TABLE access_groups
+		DROP COLUMN group_max_streams,
+		DROP COLUMN group_max_transcodes,
+		DROP COLUMN parent_group_id,
+		DROP COLUMN stream_priority,
+		DROP COLUMN group_eviction_policy,
+		DROP COLUMN group_evict_paused_first`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tx.Exec(ctx, `ALTER TABLE users DROP COLUMN stream_priority`); err != nil {
 		t.Fatal(err)
 	}
 	authority, err := readAuthority(ctx, tx, []int{userID})
 	if err != nil {
-		t.Fatalf("readAuthority on schema without group pool columns: %v", err)
+		t.Fatalf("readAuthority on schema without group pool/hierarchy/priority columns: %v", err)
 	}
 	got := authority[userID].policy
-	if got.MaxStreams != 2 || got.GroupMaxStreams != 0 || got.GroupMaxTranscodes != 0 {
-		t.Fatalf("readAuthority policy = {MaxStreams:%d GroupMaxStreams:%d GroupMaxTranscodes:%d}, want {2 0 0}",
-			got.MaxStreams, got.GroupMaxStreams, got.GroupMaxTranscodes)
+	if got.MaxStreams != 2 || got.GroupMaxStreams != 0 || got.GroupMaxTranscodes != 0 || got.StreamPriority != 0 {
+		t.Fatalf("readAuthority policy = {MaxStreams:%d GroupMaxStreams:%d GroupMaxTranscodes:%d StreamPriority:%d}, want {2 0 0 0}",
+			got.MaxStreams, got.GroupMaxStreams, got.GroupMaxTranscodes, got.StreamPriority)
 	}
 	poolCols, err := accessGroupPoolCols(ctx, tx)
 	if err != nil {

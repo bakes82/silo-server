@@ -114,12 +114,20 @@ func RecordMutations(ctx context.Context, tx pgx.Tx, action, targetType string, 
 	if route != nil && route.RoutePattern() != "" {
 		pattern = route.RoutePattern()
 	}
+	recordedChanges := changes
+	if lc.DelegatedActorUserID != nil && *lc.DelegatedActorUserID > 0 {
+		delegated := strconv.Itoa(*lc.DelegatedActorUserID)
+		recordedChanges = append(append([]Change(nil), changes...), Change{
+			Field: "delegated_actor_user_id",
+			After: &delegated,
+		})
+	}
 	entry := &Entry{Timestamp: time.Now().UTC(), ClientIP: clientip.FromContext(ctx), UserID: lc.UserID,
 		ImpersonatorUserID: lc.ImpersonatorUserID, SessionID: lc.SessionID, RequestID: middleware.GetReqID(ctx),
 		NodeID: lc.NodeID, Method: r.Method, Path: path, PathPattern: pattern, StatusCode: status,
 		UserAgent: BoundUserAgent(r.UserAgent()), DurationMs: int(time.Since(lc.Started).Milliseconds()),
-		Action: action, TargetType: targetType, Changes: changes}
-	raw, err := json.Marshal(changes)
+		Action: action, TargetType: targetType, Changes: recordedChanges}
+	raw, err := json.Marshal(recordedChanges)
 	if err != nil {
 		return nil, err
 	}

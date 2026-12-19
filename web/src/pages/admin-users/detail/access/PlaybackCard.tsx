@@ -49,6 +49,7 @@ import { useAccountCardDraft } from "./useAccountCardDraft";
 const PLAYBACK_ROWS: PolicyRowKey[] = [
   "maxQuality",
   "maxStreams",
+  "streamPriority",
   "videoTranscoding",
   "audioTranscoding",
   "remoteBitrate",
@@ -58,6 +59,7 @@ const PLAYBACK_ROWS: PolicyRowKey[] = [
 const LABELS = {
   quality: "web.admin.users.detail.access.playback.maxQuality",
   streams: "web.admin.users.detail.access.playback.streams",
+  priority: "web.admin.users.detail.access.playback.streamPriority",
   video: "web.admin.users.detail.access.playback.video",
   audio: "web.admin.users.detail.access.playback.audio",
   remote: "web.admin.users.detail.access.playback.remoteBitrate",
@@ -77,6 +79,7 @@ interface VideoDraft {
 interface PlaybackDraft {
   quality: RowDraft<string>;
   streams: RowDraft<number>;
+  priority: RowDraft<number>;
   video: VideoDraft;
   audio: RowDraft<boolean>;
   remote: RowDraft<number>;
@@ -126,6 +129,10 @@ function toDraft(user: AdminUser): PlaybackDraft {
       user.max_playback_quality === null ? null : canonicalQuality(user.max_playback_quality),
     ),
     streams: rowDraft(user.max_streams, user.max_streams === null ? "" : String(user.max_streams)),
+    priority: rowDraft(
+      user.stream_priority,
+      user.stream_priority === null ? "" : String(user.stream_priority),
+    ),
     video: videoDraft(video),
     audio: rowDraft(user.audio_transcode_allowed),
     remote: rowDraft(user.max_remote_stream_bitrate_kbps),
@@ -141,6 +148,7 @@ function changedRows(d: PlaybackDraft, base: PlaybackDraft): MessageKey[] {
   const rows: MessageKey[] = [];
   if (rowChanged(d.quality, rowOverride(base.quality) ?? null)) rows.push(LABELS.quality);
   if (rowChanged(d.streams, rowOverride(base.streams) ?? null)) rows.push(LABELS.streams);
+  if (rowChanged(d.priority, rowOverride(base.priority) ?? null)) rows.push(LABELS.priority);
   if (videoChanged(d.video, savedVideo(base))) rows.push(LABELS.video);
   if (rowChanged(d.audio, rowOverride(base.audio) ?? null)) rows.push(LABELS.audio);
   if (rowChanged(d.remote, rowOverride(base.remote) ?? null)) rows.push(LABELS.remote);
@@ -157,6 +165,7 @@ function toBody(d: PlaybackDraft, user: AdminUser): UpdateUserRequest {
   };
   set(d.quality, base.quality, (value) => (body.max_playback_quality = value));
   set(d.streams, base.streams, (value) => (body.max_streams = value));
+  set(d.priority, base.priority, (value) => (body.stream_priority = value));
   set(d.audio, base.audio, (value) => (body.audio_transcode_allowed = value));
   set(d.remote, base.remote, (value) => (body.max_remote_stream_bitrate_kbps = value));
   set(d.local, base.local, (value) => (body.max_local_stream_bitrate_kbps = value));
@@ -176,6 +185,7 @@ function incomplete(d: PlaybackDraft, base: PlaybackDraft): boolean {
   return (
     broken(d.quality, base.quality) ||
     broken(d.streams, base.streams) ||
+    broken(d.priority, base.priority) ||
     broken(d.audio, base.audio) ||
     broken(d.remote, base.remote) ||
     broken(d.local, base.local) ||
@@ -215,6 +225,7 @@ export function PlaybackCard({
   const t = useT();
   const draft = useAccountCardDraft({ id: "playback", editor, toDraft, toBody, changedRows });
   const streamsId = useId();
+  const priorityId = useId();
   const videoId = useId();
   const remoteId = useId();
   const localId = useId();
@@ -225,6 +236,7 @@ export function PlaybackCard({
   const changed = new Set(draft.changed);
   const setDraft = draft.setDraft;
   const inheritedStreams = hints.max_streams;
+  const inheritedPriority = hints.stream_priority;
   const videoDefault = inheritedVideo(hints);
 
   let viewDescription: string;
@@ -383,6 +395,62 @@ export function PlaybackCard({
           />
           <KeyValueRow
             label={
+              d.priority.custom ? (
+                <Label htmlFor={priorityId}>{t(LABELS.priority)}</Label>
+              ) : (
+                t(LABELS.priority)
+              )
+            }
+            changed={changed.has(LABELS.priority)}
+            value={
+              <DefaultCustomSegment
+                label={t(LABELS.priority)}
+                defaultText={
+                  inheritedPriority === undefined ? undefined : String(inheritedPriority)
+                }
+                custom={d.priority.custom}
+                onCustomChange={(on) =>
+                  setDraft((prev) => ({
+                    ...prev,
+                    priority: on
+                      ? {
+                          custom: true,
+                          value: inheritedPriority ?? null,
+                          text: inheritedPriority === undefined ? "" : String(inheritedPriority),
+                        }
+                      : { custom: false, value: null, text: "" },
+                  }))
+                }
+              >
+                <div className="flex flex-col items-end gap-1">
+                  <Input
+                    id={priorityId}
+                    type="number"
+                    inputMode="numeric"
+                    min={0}
+                    step={1}
+                    className="w-24"
+                    value={d.priority.text ?? ""}
+                    aria-invalid={d.priority.value === null ? true : undefined}
+                    onChange={(event) => {
+                      const text = event.target.value;
+                      setDraft((prev) => ({
+                        ...prev,
+                        priority: { custom: true, text, value: parseWholeNumber(text, 0) },
+                      }));
+                    }}
+                  />
+                  <span className="text-muted-foreground text-xs">
+                    {d.priority.value === null
+                      ? t("web.admin.users.detail.access.playback.streamPriorityInvalid")
+                      : t("web.admin.users.detail.access.playback.streamPriorityHint")}
+                  </span>
+                </div>
+              </DefaultCustomSegment>
+            }
+          />
+          <KeyValueRow
+            label={
               d.video.custom ? <Label htmlFor={videoId}>{t(LABELS.video)}</Label> : t(LABELS.video)
             }
             changed={changed.has(LABELS.video)}
@@ -482,6 +550,12 @@ export function PlaybackCard({
             value={formatStreams(effective.max_streams)}
             source={rowSource(user, "maxStreams", ctx)}
             base={inheritedValueText("maxStreams", hints, ctx, libraries)}
+          />
+          <PolicyValueRow
+            label={t(LABELS.priority)}
+            value={String(effective.stream_priority)}
+            source={rowSource(user, "streamPriority", ctx)}
+            base={inheritedValueText("streamPriority", hints, ctx, libraries)}
           />
           <PolicyValueRow
             label={t(LABELS.video)}

@@ -124,12 +124,16 @@ func readAuthority(ctx context.Context, tx pgx.Tx, ids []int) (map[int]accountAu
 	if err != nil {
 		return nil, err
 	}
+	userHasPriority, err := columnExists(ctx, tx, tableUsers, "stream_priority")
+	if err != nil {
+		return nil, err
+	}
 	// Reuse smart-collection query evaluations across all accounts read from
 	// this snapshot so a shared smart rule runs once per snapshot, not once
 	// per credential-owning account.
 	evaluatedSmart := make(map[string]smartEvalResult)
 	for _, id := range ids {
-		user, err := auth.UserInTransaction(ctx, tx, id)
+		user, err := readUserForAuthorityInTx(ctx, tx, id, userHasPriority)
 		if auth.IsNotFound(err) {
 			continue
 		}
@@ -577,25 +581,75 @@ func (p grantPolicy) widerThan(live grantPolicy) bool {
 	return len(access.WiderThan(p.access, live.access)) > 0 || requestsWider(p.requests, live.requests)
 }
 
-// accessGroupPoolCols returns SQL expressions for group_max_streams and
-// group_max_transcodes, falling back to 0 when reading a backup taken before
-// those columns existed.
+// readUserForAuthorityInTx reads a user row in tx, falling back cleanly when
+// restoring a pre-migration database that predates users.stream_priority.
+func readUserForAuthorityInTx(ctx context.Context, tx pgx.Tx, id int, hasPriority bool) (*models.User, error) {
+	if hasPriority {
+		return auth.UserInTransaction(ctx, tx, id)
+	}
+	var u models.User
+	var email, username, passwordHash *string
+	err := tx.QueryRow(ctx, `
+		SELECT id, email, username, password_hash, local_password_login_enabled, password_change_required, role, permissions, enabled,
+			library_ids, max_playback_quality, access_policy_revision,
+			max_streams, max_transcodes, max_remote_stream_bitrate_kbps, max_local_stream_bitrate_kbps, transcode_allowed, audio_transcode_allowed,
+			max_profiles, download_allowed, download_transcode_allowed, requests_allowed, access_group_id, is_owner, break_glass, created_at, updated_at
+		FROM users WHERE id = $1`, id).Scan(
+		&u.ID, &email, &username, &passwordHash, &u.LocalPasswordLoginEnabled, &u.PasswordChangeRequired, &u.Role, &u.Permissions, &u.Enabled,
+		&u.LibraryIDs, &u.MaxPlaybackQuality, &u.AccessPolicyRevision,
+		&u.MaxStreams, &u.MaxTranscodes, &u.MaxRemoteStreamBitrateKbps, &u.MaxLocalStreamBitrateKbps, &u.TranscodeAllowed, &u.AudioTranscodeAllowed,
+		&u.MaxProfiles, &u.DownloadAllowed, &u.DownloadTranscodeAllowed, &u.RequestsAllowed, &u.AccessGroupID, &u.IsOwner, &u.BreakGlass, &u.CreatedAt, &u.UpdatedAt,
+	)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, auth.ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	u.Email, u.Username, u.PasswordHash = deref(email), deref(username), deref(passwordHash)
+	return &u, nil
+}
+
+// accessGroupPoolCols returns SQL expressions for group pool, hierarchy, and
+// priority columns, falling back to safe defaults when reading a backup taken
+// before those columns existed.
 func accessGroupPoolCols(ctx context.Context, tx pgx.Tx) (string, error) {
-	streams, transcodes := "0", "0"
-	if has, err := columnExists(ctx, tx, "access_groups", "group_max_streams"); err != nil {
-		return "", err
-	} else if has {
-		streams = "g.group_max_streams"
+	parent, streams, transcodes, priority, evictPolicy, evictPaused := "NULL::bigint", "0", "0", "0", "'none'", "true"
+	for _, spec := range []struct {
+		col  string
+		dest *string
+		expr string
+	}{
+		{"parent_group_id", &parent, "g.parent_group_id"},
+		{"group_max_streams", &streams, "g.group_max_streams"},
+		{"group_max_transcodes", &transcodes, "g.group_max_transcodes"},
+		{"stream_priority", &priority, "g.stream_priority"},
+		{"group_eviction_policy", &evictPolicy, "g.group_eviction_policy"},
+		{"group_evict_paused_first", &evictPaused, "g.group_evict_paused_first"},
+	} {
+		if has, err := columnExists(ctx, tx, "access_groups", spec.col); err != nil {
+			return "", err
+		} else if has {
+			*spec.dest = spec.expr
+		}
 	}
-	if has, err := columnExists(ctx, tx, "access_groups", "group_max_transcodes"); err != nil {
-		return "", err
-	} else if has {
-		transcodes = "g.group_max_transcodes"
-	}
-	return streams + ", " + transcodes, nil
+	return parent + ", " + streams + ", " + transcodes + ", " + priority + ", " + evictPolicy + ", " + evictPaused, nil
 }
 
 func readGroupPolicyInTx(ctx context.Context, tx pgx.Tx, groupID int64, poolCols string) (*access.GroupPolicy, error) {
+	p, err := readSingleGroupPolicyInTx(ctx, tx, groupID, poolCols)
+	if err != nil || p == nil || p.ParentGroupID == nil {
+		return p, err
+	}
+	parent, err := readSingleGroupPolicyInTx(ctx, tx, *p.ParentGroupID, poolCols)
+	if err != nil || parent == nil {
+		return p, err
+	}
+	clamped := access.ClampChildGroupPolicy(*p, *parent)
+	return &clamped, nil
+}
+
+func readSingleGroupPolicyInTx(ctx context.Context, tx pgx.Tx, groupID int64, poolCols string) (*access.GroupPolicy, error) {
 	var p access.GroupPolicy
 	err := tx.QueryRow(ctx, `
 		SELECT g.id, g.library_ids, g.max_playback_quality, g.download_allowed,
@@ -606,7 +660,8 @@ func readGroupPolicyInTx(ctx context.Context, tx pgx.Tx, groupID int64, poolCols
 		WHERE g.id = $1`, groupID).Scan(
 		&p.ID, &p.LibraryIDs, &p.MaxPlaybackQuality, &p.DownloadAllowed,
 		&p.DownloadTranscodeAllowed, &p.TranscodeAllowed, &p.AudioTranscodeAllowed,
-		&p.MaxStreams, &p.MaxTranscodes, &p.GroupMaxStreams, &p.GroupMaxTranscodes,
+		&p.MaxStreams, &p.MaxTranscodes, &p.ParentGroupID, &p.GroupMaxStreams, &p.GroupMaxTranscodes,
+		&p.StreamPriority, &p.GroupEvictionPolicy, &p.GroupEvictPausedFirst,
 		&p.MaxRemoteStreamBitrateKbps, &p.MaxLocalStreamBitrateKbps, &p.MaxProfiles,
 		&p.AllowedPermissions, &p.RequestsAllowed,
 	)

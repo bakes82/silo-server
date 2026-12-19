@@ -12,6 +12,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/Silo-Server/silo-server/internal/activitylog"
 	"github.com/Silo-Server/silo-server/internal/auth"
 	"github.com/Silo-Server/silo-server/internal/models"
 )
@@ -114,6 +115,40 @@ func TestAPIKeyScopesAllow(t *testing.T) {
 		{"users v2 denies IP history", users, http.MethodGet, "/api/v2/admin/users/42/ips", false},
 		{"groups v2 read", groups, http.MethodGet, "/api/v2/admin/access-groups/3", true},
 		{"groups v2 denies write", groups, http.MethodPut, "/api/v2/admin/access-groups/3", false},
+		{"subgroups allows list", []string{auth.ScopeAdminAccessGroupsSubgroups}, http.MethodGet, "/api/v2/admin/access-groups", true},
+		{"subgroups allows create", []string{auth.ScopeAdminAccessGroupsSubgroups}, http.MethodPost, "/api/v2/admin/access-groups", true},
+		{"subgroups allows update", []string{auth.ScopeAdminAccessGroupsSubgroups}, http.MethodPut, "/api/v2/admin/access-groups/7", true},
+		{"subgroups allows delete", []string{auth.ScopeAdminAccessGroupsSubgroups}, http.MethodDelete, "/api/v2/admin/access-groups/7", true},
+		{"subgroups denies settings", []string{auth.ScopeAdminAccessGroupsSubgroups}, http.MethodGet, "/api/v2/admin/settings", false},
+		{"users profiles allows create", []string{auth.ScopeAdminUsersProfiles}, http.MethodPost, "/api/v2/admin/users/42/profiles", true},
+		{"users profiles allows patch", []string{auth.ScopeAdminUsersProfiles}, http.MethodPatch, "/api/v2/admin/users/42/profiles/p1", true},
+		{"users profiles allows delete", []string{auth.ScopeAdminUsersProfiles}, http.MethodDelete, "/api/v2/admin/users/42/profiles/p1", true},
+		{"users profiles allows avatar put", []string{auth.ScopeAdminUsersProfiles}, http.MethodPut, "/api/v2/admin/users/42/profiles/p1/avatar", true},
+		{"users profiles denies account delete", []string{auth.ScopeAdminUsersProfiles}, http.MethodDelete, "/api/v2/admin/users/42", false},
+		{"users collections allows list", []string{auth.ScopeAdminUsersCollections}, http.MethodGet, "/api/v2/admin/users/42/profiles/p1/collections", true},
+		{"users collections allows create", []string{auth.ScopeAdminUsersCollections}, http.MethodPost, "/api/v2/admin/users/42/profiles/p1/collections", true},
+		{"users collections allows batch add", []string{auth.ScopeAdminUsersCollections}, http.MethodPut, "/api/v2/admin/users/42/profiles/p1/collections/c1/items/batch", true},
+		{"users collections denies sections", []string{auth.ScopeAdminUsersCollections}, http.MethodPut, "/api/v2/admin/users/42/profiles/p1/sections", false},
+		{"users sections allows replace", []string{auth.ScopeAdminUsersSections}, http.MethodPut, "/api/v2/admin/users/42/profiles/p1/sections", true},
+		{"users sections allows reset", []string{auth.ScopeAdminUsersSections}, http.MethodDelete, "/api/v2/admin/users/42/profiles/p1/sections", true},
+		{"users sections allows settings", []string{auth.ScopeAdminUsersSections}, http.MethodGet, "/api/v2/admin/users/42/profiles/p1/sections/settings", true},
+		{"users sections denies profiles patch", []string{auth.ScopeAdminUsersSections}, http.MethodPatch, "/api/v2/admin/users/42/profiles/p1", false},
+		{"users catalog read allows list", []string{auth.ScopeAdminUsersCatalogRead}, http.MethodGet, "/api/v2/admin/users/42/profiles/p1/catalog", true},
+		{"users catalog read allows query", []string{auth.ScopeAdminUsersCatalogRead}, http.MethodPost, "/api/v2/admin/users/42/profiles/p1/catalog/query", true},
+		{"users catalog read allows item detail", []string{auth.ScopeAdminUsersCatalogRead}, http.MethodGet, "/api/v2/admin/users/42/profiles/p1/catalog/items/item-1", true},
+		{"users catalog read allows libraries", []string{auth.ScopeAdminUsersCatalogRead}, http.MethodGet, "/api/v2/admin/users/42/profiles/p1/libraries", true},
+		{"users catalog read denies server catalog", []string{auth.ScopeAdminUsersCatalogRead}, http.MethodGet, "/api/v2/admin/catalog/items", false},
+		{"invitations allows create", []string{auth.ScopeAdminInvitations}, http.MethodPost, "/api/v2/admin/invitations", true},
+		{"invitations allows resend", []string{auth.ScopeAdminInvitations}, http.MethodPost, "/api/v2/admin/invitations/5/resend", true},
+		{"invitations allows revoke", []string{auth.ScopeAdminInvitations}, http.MethodDelete, "/api/v2/admin/invitations/5", true},
+		{"invitations allows invite codes create", []string{auth.ScopeAdminInvitations}, http.MethodPost, "/api/v2/admin/invite-codes", true},
+		{"invitations allows invite codes top-up", []string{auth.ScopeAdminInvitations}, http.MethodPost, "/api/v2/admin/invite-codes/3/top-up", true},
+		{"invitations denies settings", []string{auth.ScopeAdminInvitations}, http.MethodPut, "/api/v2/admin/settings", false},
+		{"requests moderate allows list", []string{auth.ScopeAdminRequestsModerate}, http.MethodGet, "/api/v2/admin/requests", true},
+		{"requests moderate allows approve", []string{auth.ScopeAdminRequestsModerate}, http.MethodPost, "/api/v2/admin/requests/req-1/approve", true},
+		{"requests moderate allows decline", []string{auth.ScopeAdminRequestsModerate}, http.MethodPost, "/api/v2/admin/requests/req-1/decline", true},
+		{"requests moderate denies request settings", []string{auth.ScopeAdminRequestsModerate}, http.MethodPut, "/api/v2/admin/request-settings", false},
+		{"requests moderate denies request integrations", []string{auth.ScopeAdminRequestsModerate}, http.MethodGet, "/api/v2/admin/request-integrations", false},
 		{"users scope denies v2 profile update", users, http.MethodPatch, "/api/v2/profiles/1", false},
 
 		{"users scope denies settings values", users, http.MethodGet, "/api/v2/admin/users/42/settings/values", false},
@@ -461,5 +496,39 @@ func TestRequireAuthBindsAPIKeyToItsProfile(t *testing.T) {
 		if code, _, _ := serve(broken, "/api/v2/admin/users", ""); code != http.StatusForbidden {
 			t.Fatalf("bound key with scopes %v: status %d, want 403", scopes, code)
 		}
+	}
+}
+
+func TestScopedAPIKeyDelegatedAuditAttribution(t *testing.T) {
+	owner := &models.User{ID: 1, Role: models.RoleAdmin, Enabled: true}
+	run := func(scopes []string, header string) *int {
+		key := &models.APIKey{ID: 9, UserID: 1, Key: "sa_test", Scopes: scopes}
+		am := NewAuthMiddleware(nil, nil, &fakeAPIKeyValidator{key: key}, &fakeAPIKeyUserLoader{user: owner})
+		lc := &activitylog.LogContext{}
+		h := am.RequireAuth(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(http.StatusOK)
+		}))
+		req := httptest.NewRequest(http.MethodGet, "/api/v2/admin/users", nil)
+		req = req.WithContext(activitylog.SetLogContext(req.Context(), lc))
+		req.Header.Set("Authorization", "Bearer sa_test")
+		if header != "" {
+			req.Header.Set(HeaderActingOnBehalfOf, header)
+		}
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("status = %d, want 200", rec.Code)
+		}
+		return lc.DelegatedActorUserID
+	}
+
+	if got := run([]string{auth.ScopeAdminUsers}, "42"); got == nil || *got != 42 {
+		t.Fatalf("scoped key delegated actor = %v, want 42", got)
+	}
+	if got := run(nil, "42"); got != nil {
+		t.Fatalf("unscoped key should ignore delegated header, got %d", *got)
+	}
+	if got := run([]string{auth.ScopeAdminUsers}, "not-a-number"); got != nil {
+		t.Fatalf("invalid header should be ignored, got %d", *got)
 	}
 }

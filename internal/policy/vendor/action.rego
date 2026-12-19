@@ -55,6 +55,8 @@ playback_admission_decision(i) := allow if {
 	transcode_limit_allows(i)
 	group_stream_limit_allows(i)
 	group_transcode_limit_allows(i)
+	parent_group_stream_limit_allows(i)
+	parent_group_transcode_limit_allows(i)
 } else := deny("audio transcoding disabled for user", "audio_transcoding_disabled") if {
 	requested_action(i) == "audio_transcode"
 	not transcode_allowed(i)
@@ -66,7 +68,11 @@ playback_admission_decision(i) := allow if {
 	not transcode_limit_allows(i)
 } else := deny("access group max streams exceeded", "group_max_streams_exceeded") if {
 	not group_stream_limit_allows(i)
-} else := deny("access group max transcodes exceeded", "group_max_transcodes_exceeded")
+} else := deny("access group max transcodes exceeded", "group_max_transcodes_exceeded") if {
+	not group_transcode_limit_allows(i)
+} else := deny("parent access group max streams exceeded", "parent_group_max_streams_exceeded") if {
+	not parent_group_stream_limit_allows(i)
+} else := deny("parent access group max transcodes exceeded", "parent_group_max_transcodes_exceeded")
 
 download_base_allowed(i) if {
 	downloads_enabled(i)
@@ -122,6 +128,20 @@ group_transcode_limit_allows(i) if {
 	current_group_active_transcodes(i) < group_max_transcodes(i)
 }
 
+parent_group_stream_limit_allows(i) if {
+	parent_group_max_streams(i) == 0
+} else if {
+	current_parent_group_active_streams(i) < parent_group_max_streams(i)
+}
+
+parent_group_transcode_limit_allows(i) if {
+	requested_action(i) != "transcode"
+} else if {
+	parent_group_max_transcodes(i) == 0
+} else if {
+	current_parent_group_active_transcodes(i) < parent_group_max_transcodes(i)
+}
+
 action(i) := object.get(i, "action", "")
 
 downloads_enabled(i) if {
@@ -166,6 +186,10 @@ current_group_active_streams(i) := object.get(i, "current_group_active_streams",
 
 current_group_active_transcodes(i) := object.get(i, "current_group_active_transcodes", 0)
 
+current_parent_group_active_streams(i) := object.get(i, "current_parent_group_active_streams", 0)
+
+current_parent_group_active_transcodes(i) := object.get(i, "current_parent_group_active_transcodes", 0)
+
 max_streams(i) := object.get(i, "max_streams", 0)
 
 max_transcodes(i) := object.get(i, "max_transcodes", 0)
@@ -173,6 +197,10 @@ max_transcodes(i) := object.get(i, "max_transcodes", 0)
 group_max_streams(i) := object.get(i, "group_max_streams", 0)
 
 group_max_transcodes(i) := object.get(i, "group_max_transcodes", 0)
+
+parent_group_max_streams(i) := object.get(i, "parent_group_max_streams", 0)
+
+parent_group_max_transcodes(i) := object.get(i, "parent_group_max_transcodes", 0)
 
 requested_action(i) := object.get(i, "requested_action", "")
 

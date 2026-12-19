@@ -16,7 +16,7 @@ import (
 func TestAuthorityComparisonCoversEveryField(t *testing.T) {
 	ten, two := 10, 2
 	strictAccess := access.EffectiveUserPolicy{LibraryIDs: []int{1}, MaxPlaybackQuality: "720p", MaxStreams: 1, MaxTranscodes: 1,
-		GroupMaxStreams: 2, GroupMaxTranscodes: 1,
+		GroupMaxStreams: 2, GroupMaxTranscodes: 1, ParentGroupMaxStreams: 4, ParentGroupMaxTranscodes: 2, StreamPriority: 50,
 		MaxRemoteStreamBitrateKbps: 1000, MaxLocalStreamBitrateKbps: 1000, MaxProfiles: 1, Permissions: []string{}}
 	accessWidenings := map[string]func(*access.EffectiveUserPolicy){
 		"LibraryIDs":                 func(p *access.EffectiveUserPolicy) { p.LibraryIDs = nil },
@@ -29,14 +29,25 @@ func TestAuthorityComparisonCoversEveryField(t *testing.T) {
 		"MaxTranscodes":              func(p *access.EffectiveUserPolicy) { p.MaxTranscodes = 0 },
 		"GroupMaxStreams":            func(p *access.EffectiveUserPolicy) { p.GroupMaxStreams = 0 },
 		"GroupMaxTranscodes":         func(p *access.EffectiveUserPolicy) { p.GroupMaxTranscodes = 0 },
+		"ParentGroupMaxStreams":      func(p *access.EffectiveUserPolicy) { p.ParentGroupMaxStreams = 0 },
+		"ParentGroupMaxTranscodes":   func(p *access.EffectiveUserPolicy) { p.ParentGroupMaxTranscodes = 0 },
+		"StreamPriority":             func(p *access.EffectiveUserPolicy) { p.StreamPriority = 100 },
 		"MaxRemoteStreamBitrateKbps": func(p *access.EffectiveUserPolicy) { p.MaxRemoteStreamBitrateKbps = 0 },
 		"MaxLocalStreamBitrateKbps":  func(p *access.EffectiveUserPolicy) { p.MaxLocalStreamBitrateKbps = 0 },
 		"MaxProfiles":                func(p *access.EffectiveUserPolicy) { p.MaxProfiles = 5 },
 		"Permissions":                func(p *access.EffectiveUserPolicy) { p.Permissions = []string{"marker_edit"} },
 		"RequestsAllowed":            func(p *access.EffectiveUserPolicy) { p.RequestsAllowed = true },
 	}
-	// Group identity used for live pool counting, not an authority grant.
-	accessNotAuthority := map[string]bool{"AccessGroupID": true}
+	// Group identity and preemption tie-breaker metadata used for live pool
+	// scheduling, not access authority grants (StreamPriority guards priority).
+	accessNotAuthority := map[string]bool{
+		"AccessGroupID":               true,
+		"ParentAccessGroupID":         true,
+		"GroupEvictionPolicy":         true,
+		"GroupEvictPausedFirst":       true,
+		"ParentGroupEvictionPolicy":   true,
+		"ParentGroupEvictPausedFirst": true,
+	}
 	for _, f := range reflect.VisibleFields(reflect.TypeFor[access.EffectiveUserPolicy]()) {
 		if accessNotAuthority[f.Name] {
 			continue

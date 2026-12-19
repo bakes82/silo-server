@@ -13,10 +13,12 @@ import (
 // headers. Plugins use it to render "user#profile" strings in app-pairing
 // UIs without reaching back into the browser's localStorage.
 type UserIdentity struct {
-	Username         string
-	Email            string
-	ProfileName      string
-	ProfileIsPrimary bool
+	Username            string
+	Email               string
+	ProfileName         string
+	ProfileIsPrimary    bool
+	AccessGroupID       *int64
+	ParentAccessGroupID *int64
 }
 
 // UserIdentityLookup resolves a user id + active profile id into a
@@ -45,8 +47,11 @@ func (l *PgUserIdentityLookup) LookupIdentity(ctx context.Context, userID int, p
 	}
 
 	err := l.pool.QueryRow(ctx,
-		"SELECT COALESCE(username, ''), COALESCE(email, '') FROM users WHERE id = $1", userID,
-	).Scan(&out.Username, &out.Email)
+		`SELECT COALESCE(u.username, ''), COALESCE(u.email, ''), u.access_group_id, g.parent_group_id
+		 FROM users u
+		 LEFT JOIN access_groups g ON g.id = u.access_group_id
+		 WHERE u.id = $1`, userID,
+	).Scan(&out.Username, &out.Email, &out.AccessGroupID, &out.ParentAccessGroupID)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return out, err
 	}

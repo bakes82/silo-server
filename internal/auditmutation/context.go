@@ -7,14 +7,15 @@ import (
 )
 
 type LogContext struct {
-	Request            *http.Request
-	NodeID             string
-	Started            time.Time
-	Publish            func(Entry)
-	Committed          []Entry
-	UserID             *int
-	ImpersonatorUserID *int
-	SessionID          string
+	Request              *http.Request
+	NodeID               string
+	Started              time.Time
+	Publish              func(Entry)
+	Committed            []Entry
+	UserID               *int
+	ImpersonatorUserID   *int
+	DelegatedActorUserID *int
+	SessionID            string
 }
 
 type logContextKey struct{}

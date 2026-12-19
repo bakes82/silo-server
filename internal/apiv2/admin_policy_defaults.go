@@ -14,6 +14,7 @@ type PolicyDefaults struct {
 	MaxPlaybackQuality         string `json:"max_playback_quality" doc:"Playback ceiling; empty means none" example:""`
 	MaxStreams                 int    `json:"max_streams" doc:"Concurrent stream limit; 0 means unlimited" example:"0"`
 	MaxTranscodes              int    `json:"max_transcodes" doc:"Concurrent transcode limit; 0 means unlimited" example:"0"`
+	StreamPriority             int    `json:"stream_priority" required:"false" minimum:"0" doc:"Default stream priority for shared-pool preemption" example:"0"`
 	MaxRemoteStreamBitrateKbps int    `json:"max_remote_stream_bitrate_kbps" minimum:"0" doc:"Remote per-stream bitrate limit in kbps; 0 means unlimited" example:"0"`
 	MaxLocalStreamBitrateKbps  int    `json:"max_local_stream_bitrate_kbps" minimum:"0" doc:"Local per-stream bitrate limit in kbps; 0 means unlimited" example:"0"`
 	MaxProfiles                int    `json:"max_profiles" minimum:"1" doc:"Household profile limit" example:"5"`
@@ -39,6 +40,7 @@ func policyDefaultsOf(p access.GroupPolicy) PolicyDefaults {
 		MaxPlaybackQuality:         p.MaxPlaybackQuality,
 		MaxStreams:                 p.MaxStreams,
 		MaxTranscodes:              p.MaxTranscodes,
+		StreamPriority:             p.StreamPriority,
 		MaxRemoteStreamBitrateKbps: p.MaxRemoteStreamBitrateKbps,
 		MaxLocalStreamBitrateKbps:  p.MaxLocalStreamBitrateKbps,
 		MaxProfiles:                p.MaxProfiles,

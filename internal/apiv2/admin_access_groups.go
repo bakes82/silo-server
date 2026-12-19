@@ -25,6 +25,7 @@ type AdminAccessGroup struct {
 	ID                         ID       `json:"id"`
 	Name                       string   `json:"name"`
 	Description                string   `json:"description"`
+	ParentGroupID              *ID      `json:"parent_group_id" required:"false" nullable:"true" doc:"Optional parent access group ID for one-level nested sub-groups; null for top-level groups"`
 	LibraryIDs                 []ID     `json:"library_ids" nullable:"true"`
 	MaxPlaybackQuality         string   `json:"max_playback_quality"`
 	DownloadAllowed            bool     `json:"download_allowed"`
@@ -35,6 +36,9 @@ type AdminAccessGroup struct {
 	MaxTranscodes              int      `json:"max_transcodes"`
 	GroupMaxStreams            int      `json:"group_max_streams" required:"false" minimum:"0" doc:"Shared concurrent stream cap across all members in this group; 0 or absent means unlimited"`
 	GroupMaxTranscodes         int      `json:"group_max_transcodes" required:"false" minimum:"0" doc:"Shared concurrent video transcode cap across all members in this group; 0 or absent means unlimited"`
+	StreamPriority             int      `json:"stream_priority" required:"false" minimum:"0" doc:"Default stream priority for members of this group when competing for a full shared pool; higher values win"`
+	GroupEvictionPolicy        string   `json:"group_eviction_policy" required:"false" enum:"none,longest_remaining,shortest_remaining,newest_started,oldest_started" doc:"Tie-breaker policy for evicting a lower-priority stream when this group's shared pool is full; none disables priority eviction"`
+	GroupEvictPausedFirst      bool     `json:"group_evict_paused_first" required:"false" doc:"When priority eviction is enabled, prefer evicting paused lower-priority streams before actively playing ones"`
 	MaxRemoteStreamBitrateKbps int      `json:"max_remote_stream_bitrate_kbps" minimum:"0" doc:"Remote per-stream bitrate ceiling in kbps; 0 means unlimited"`
 	MaxLocalStreamBitrateKbps  int      `json:"max_local_stream_bitrate_kbps" minimum:"0" doc:"Local per-stream bitrate ceiling in kbps; 0 means unlimited"`
 	MaxProfiles                int      `json:"max_profiles" minimum:"1" doc:"Household profiles each member account may have, unless the account overrides it"`
@@ -70,6 +74,7 @@ type AdminAccessGroupIDInput struct {
 type AdminAccessGroupBody struct {
 	Name                       *string   `json:"name,omitempty" minLength:"1"`
 	Description                *string   `json:"description,omitempty"`
+	ParentGroupID              *ID       `json:"parent_group_id,omitempty" nullable:"true" doc:"Optional parent access group ID (max depth 1); null makes this a top-level group"`
 	LibraryIDs                 *[]ID     `json:"library_ids,omitempty" nullable:"true"`
 	MaxPlaybackQuality         *string   `json:"max_playback_quality,omitempty"`
 	DownloadAllowed            *bool     `json:"download_allowed,omitempty"`
@@ -80,6 +85,9 @@ type AdminAccessGroupBody struct {
 	MaxTranscodes              *int      `json:"max_transcodes,omitempty" minimum:"0"`
 	GroupMaxStreams            *int      `json:"group_max_streams,omitempty" minimum:"0" doc:"Shared concurrent stream cap across all members in this group; 0 means unlimited"`
 	GroupMaxTranscodes         *int      `json:"group_max_transcodes,omitempty" minimum:"0" doc:"Shared concurrent video transcode cap across all members in this group; 0 means unlimited"`
+	StreamPriority             *int      `json:"stream_priority,omitempty" minimum:"0" doc:"Default stream priority for members in this group; higher values win when evicting from a full shared pool"`
+	GroupEvictionPolicy        *string   `json:"group_eviction_policy,omitempty" enum:"none,longest_remaining,shortest_remaining,newest_started,oldest_started" doc:"Tie-breaker policy for evicting a lower-priority stream when this group's shared pool is full"`
+	GroupEvictPausedFirst      *bool     `json:"group_evict_paused_first,omitempty" doc:"When priority eviction is enabled, prefer evicting paused lower-priority streams first"`
 	MaxRemoteStreamBitrateKbps *int      `json:"max_remote_stream_bitrate_kbps,omitempty" minimum:"0"`
 	MaxLocalStreamBitrateKbps  *int      `json:"max_local_stream_bitrate_kbps,omitempty" minimum:"0"`
 	MaxProfiles                *int      `json:"max_profiles,omitempty" minimum:"1" doc:"Household profiles each member account may have; 5 when a new group omits it"`
@@ -107,7 +115,16 @@ func adminAccessGroupOf(g *access.Group) AdminAccessGroup {
 			ids = append(ids, IDFromInt(int64(id)))
 		}
 	}
-	return AdminAccessGroup{ID: IDFromInt(g.ID), Name: g.Name, Description: g.Description, LibraryIDs: ids, MaxPlaybackQuality: g.MaxPlaybackQuality, DownloadAllowed: g.DownloadAllowed, DownloadTranscodeAllowed: g.DownloadTranscodeAllowed, TranscodeAllowed: g.TranscodeAllowed, AudioTranscodeAllowed: g.AudioTranscodeAllowed, MaxStreams: g.MaxStreams, MaxTranscodes: g.MaxTranscodes, GroupMaxStreams: g.GroupMaxStreams, GroupMaxTranscodes: g.GroupMaxTranscodes, MaxRemoteStreamBitrateKbps: g.MaxRemoteStreamBitrateKbps, MaxLocalStreamBitrateKbps: g.MaxLocalStreamBitrateKbps, MaxProfiles: g.MaxProfiles, AllowedPermissions: g.AllowedPermissions, RequestsAllowed: g.RequestsAllowed, IsDefault: g.IsDefault, CreatedAt: NewInstant(g.CreatedAt), UpdatedAt: NewInstant(g.UpdatedAt)}
+	var parentID *ID
+	if g.ParentGroupID != nil {
+		pid := IDFromInt(*g.ParentGroupID)
+		parentID = &pid
+	}
+	evictionPolicy, ok := access.NormalizeGroupEvictionPolicy(g.GroupEvictionPolicy)
+	if !ok {
+		evictionPolicy = access.GroupEvictionNone
+	}
+	return AdminAccessGroup{ID: IDFromInt(g.ID), Name: g.Name, Description: g.Description, ParentGroupID: parentID, LibraryIDs: ids, MaxPlaybackQuality: g.MaxPlaybackQuality, DownloadAllowed: g.DownloadAllowed, DownloadTranscodeAllowed: g.DownloadTranscodeAllowed, TranscodeAllowed: g.TranscodeAllowed, AudioTranscodeAllowed: g.AudioTranscodeAllowed, MaxStreams: g.MaxStreams, MaxTranscodes: g.MaxTranscodes, GroupMaxStreams: g.GroupMaxStreams, GroupMaxTranscodes: g.GroupMaxTranscodes, StreamPriority: g.StreamPriority, GroupEvictionPolicy: evictionPolicy, GroupEvictPausedFirst: g.GroupEvictPausedFirst, MaxRemoteStreamBitrateKbps: g.MaxRemoteStreamBitrateKbps, MaxLocalStreamBitrateKbps: g.MaxLocalStreamBitrateKbps, MaxProfiles: g.MaxProfiles, AllowedPermissions: g.AllowedPermissions, RequestsAllowed: g.RequestsAllowed, IsDefault: g.IsDefault, CreatedAt: NewInstant(g.CreatedAt), UpdatedAt: NewInstant(g.UpdatedAt)}
 }
 func groupTag(ctx context.Context, g *access.Group) EntityTag {
 	return RenderETag("admin-access-groups/"+strconv.Itoa(claimsFrom(ctx).UserID)+"/"+profileFrom(ctx), strconv.FormatInt(g.ID, 10), g.Revision)
@@ -126,6 +143,16 @@ func groupProblem(ctx context.Context, err error) *Problem {
 		return NewProblem(TypeConflict, "An access group already uses this name.")
 	case errors.Is(err, access.ErrDefaultGroupRequired):
 		return NewProblem(TypeConflict, "Make another group the default before removing this default.")
+	case errors.Is(err, access.ErrGroupHasChildren):
+		return NewProblem(TypeConflict, "Remove or re-parent child access groups before deleting or nesting this group.")
+	case errors.Is(err, access.ErrGroupHierarchyDepth):
+		return NewProblem(TypeValidationFailed, "Access groups can only be nested one level deep under a top-level parent group.")
+	case errors.Is(err, access.ErrChildGroupCannotBeDefault):
+		return NewProblem(TypeValidationFailed, "A child access group cannot be the server default group.")
+	case errors.Is(err, access.ErrChildGroupWiderThanParent):
+		return NewProblem(TypeValidationFailed, "A child access group cannot grant wider access or higher limits than its parent group.")
+	case errors.Is(err, access.ErrGroupInvalidEvictionPolicy):
+		return NewProblem(TypeValidationFailed, "Invalid access group stream eviction policy.")
 	case errors.Is(err, access.ErrGroupInvalidStreamPool):
 		return NewProblem(TypeValidationFailed, "Per-account stream and transcode limits cannot exceed the access group pool limits.")
 	case errors.Is(err, handlers.ErrInvalidAccessGroup):
@@ -240,8 +267,11 @@ func registerAdminAccessGroups(reg *Registry) {
 		if p = reg.rejectUnknownLibraries(ctx, update.LibraryIDs, locationLibraryIDs); p != nil {
 			return nil, p
 		}
-		body := access.CreateGroupInput{Name: *update.Name, DownloadAllowed: true, DownloadTranscodeAllowed: true, TranscodeAllowed: true, AudioTranscodeAllowed: true, RequestsAllowed: true}
+		body := access.CreateGroupInput{Name: *update.Name, DownloadAllowed: true, DownloadTranscodeAllowed: true, TranscodeAllowed: true, AudioTranscodeAllowed: true, RequestsAllowed: true, GroupEvictionPolicy: access.GroupEvictionNone}
 		applyGroupCreate(&body, update)
+		if scopedAPIKey(ctx) && body.ParentGroupID == nil {
+			return nil, NewProblem(TypePermissionDenied, "A scoped API key may only create child access groups under a parent group.")
+		}
 		g, err := svc.CreateAdminAccessGroup(ctx, body)
 		if err != nil {
 			return nil, groupProblem(ctx, err)
@@ -264,6 +294,11 @@ func registerAdminAccessGroups(reg *Registry) {
 		g, err := svc.GetAdminAccessGroup(ctx, id)
 		if err != nil {
 			return nil, groupProblem(ctx, err)
+		}
+		if scopedAPIKey(ctx) {
+			if g.ParentGroupID == nil || (body.ParentGroupID.Set && body.ParentGroupID.Value == nil) {
+				return nil, NewProblem(TypePermissionDenied, "A scoped API key may only modify child access groups.")
+			}
 		}
 		guard, p := groupGuard(ctx, in.IfMatch, in.IfNoneMatch, g)
 		if p != nil {
@@ -292,6 +327,9 @@ func registerAdminAccessGroups(reg *Registry) {
 		g, err := svc.GetAdminAccessGroup(ctx, id)
 		if err != nil {
 			return nil, groupProblem(ctx, err)
+		}
+		if scopedAPIKey(ctx) && g.ParentGroupID == nil {
+			return nil, NewProblem(TypePermissionDenied, "A scoped API key may only delete child access groups.")
 		}
 		guard, p := groupGuard(ctx, in.IfMatch, in.IfNoneMatch, g)
 		if p != nil {
