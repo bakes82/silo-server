@@ -209,6 +209,62 @@
       "fingerprint": "555b687596b9620c7cca4992704daff1008332052ae5fab7a9e95dc4bc6707e1",
       "reason": "Pre-lock additive ungrouped.stream_priority field on PolicyDefaults (replace approved_in #0 with PR number).",
       "approved_in": "#0"
+    },
+    {
+      "operation_id": "listAdminInviteCodes",
+      "change_id": "response-optional-property-added",
+      "fingerprint": "49c6220da5408b4c00c4ac71c04e1a1e5d55d3a8881d580e99354f361b4f39d8",
+      "reason": "Pre-lock additive access_group_id field on AdminInviteCode (replace approved_in #0 with PR number).",
+      "approved_in": "#0"
+    },
+    {
+      "operation_id": "listAdminInviteCodes",
+      "change_id": "response-optional-property-added",
+      "fingerprint": "782af2ee7f9057efd7f6fdb64fc9b59e0533d52a6d9b8b2adeb0975c25ae3a53",
+      "reason": "Pre-lock additive note field on AdminInviteCode (replace approved_in #0 with PR number).",
+      "approved_in": "#0"
+    },
+    {
+      "operation_id": "createAdminInviteCode",
+      "change_id": "response-optional-property-added",
+      "fingerprint": "1081802d1efcec62d7de2588217232426161e2b83be6aae88f7d52a69342fe91",
+      "reason": "Pre-lock additive access_group_id field on AdminInviteCode (replace approved_in #0 with PR number).",
+      "approved_in": "#0"
+    },
+    {
+      "operation_id": "createAdminInviteCode",
+      "change_id": "response-optional-property-added",
+      "fingerprint": "327ef4ddd3689b15e309c64b74aff77280875583ce0d895a6413543958e5d0e4",
+      "reason": "Pre-lock additive note field on AdminInviteCode (replace approved_in #0 with PR number).",
+      "approved_in": "#0"
+    },
+    {
+      "operation_id": "topUpAdminInviteCode",
+      "change_id": "response-optional-property-added",
+      "fingerprint": "5fadcd5cf9619c2dc2705b37f35ff9798cf973fec76b71cf4a1aa1b82380a41d",
+      "reason": "Pre-lock additive access_group_id field on AdminInviteCode (replace approved_in #0 with PR number).",
+      "approved_in": "#0"
+    },
+    {
+      "operation_id": "topUpAdminInviteCode",
+      "change_id": "response-optional-property-added",
+      "fingerprint": "c3b3ad40ee7b3ca0d2d3621e24cca11d5acdb89c6ae38cbffb8a720d837adbdd",
+      "reason": "Pre-lock additive note field on AdminInviteCode (replace approved_in #0 with PR number).",
+      "approved_in": "#0"
+    },
+    {
+      "operation_id": "listAdminUserProfiles",
+      "change_id": "response-optional-property-added",
+      "fingerprint": "89e033ac7b6c5d1457fa273697b2b33403165f832f81f9733ff0b80f5480e0f6",
+      "reason": "Pre-lock additive max_advisory_age field on AdminAccountProfile (replace approved_in #0 with PR number).",
+      "approved_in": "#0"
+    },
+    {
+      "operation_id": "listAdminUserProfiles",
+      "change_id": "response-optional-property-added",
+      "fingerprint": "df524a1a02ca7c2935592d8377fa4d69289e3d1ddb4b1f6747fdd5c10c724447",
+      "reason": "Pre-lock additive max_content_rating field on AdminAccountProfile (replace approved_in #0 with PR number).",
+      "approved_in": "#0"
     }
   ]
 }

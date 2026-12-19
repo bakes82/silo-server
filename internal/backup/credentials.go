@@ -265,6 +265,10 @@ var secretTables = []secretTable{
 		owners:   []string{"created_by"},
 		owned:    `(r.created_by IS NULL OR ` + ownerCarried("created_by") + `) AND ` + grantCarried("invite_codes"),
 		describe: `format('invite code %s %L', r.id, r.label)`,
+		// An invite code bound to an access group must only be carried when the
+		// restored schema has access_group_id and the referenced group exists;
+		// carrying it without its group would widen it to the server default.
+		binding: &carryBinding{column: "access_group_id", exists: "EXISTS (SELECT 1 FROM access_groups g WHERE g.id = r.access_group_id)"},
 	}},
 	{name: "autoscan_webhook_endpoints", handling: secretCarried, why: "autoscan webhook tokens", carry: &carrySpec{
 		key: "source_id", same: []string{"source_id", "secret_hash"}, credential: everyRow,

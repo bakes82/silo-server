@@ -209,3 +209,22 @@ func TestProfileComparisonCoversEveryField(t *testing.T) {
 		t.Error("widerThan misses a profile only the restored data has")
 	}
 }
+
+func TestInviteCodesCarryBindingConfigured(t *testing.T) {
+	for _, tbl := range secretTables {
+		if tbl.name != "invite_codes" {
+			continue
+		}
+		if tbl.carry == nil || tbl.carry.binding == nil {
+			t.Fatal("invite_codes carrySpec must configure access_group_id carryBinding")
+		}
+		if tbl.carry.binding.column != "access_group_id" {
+			t.Fatalf("invite_codes binding column = %q, want access_group_id", tbl.carry.binding.column)
+		}
+		if tbl.carry.binding.exists == "" {
+			t.Fatal("invite_codes binding exists predicate must not be empty")
+		}
+		return
+	}
+	t.Fatal("invite_codes missing from secretTables")
+}

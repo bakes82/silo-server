@@ -76,6 +76,7 @@ func UserValues(user *models.User) map[string]any {
 		"permissions": user.Permissions, "enabled": user.Enabled, "access_group_id": user.AccessGroupID,
 		auditFieldLibraryIDs: user.LibraryIDs, "max_playback_quality": user.MaxPlaybackQuality,
 		"max_streams": user.MaxStreams, "max_transcodes": user.MaxTranscodes,
+		"stream_priority":                user.StreamPriority,
 		"max_remote_stream_bitrate_kbps": user.MaxRemoteStreamBitrateKbps,
 		"max_local_stream_bitrate_kbps":  user.MaxLocalStreamBitrateKbps,
 		"transcode_allowed":              user.TranscodeAllowed, "audio_transcode_allowed": user.AudioTranscodeAllowed,

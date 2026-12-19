@@ -25,7 +25,16 @@ func (r *InviteCodeRepository) CreateNamed(ctx context.Context, input models.Cre
 	if input.Code == "" || input.MaxUses <= 0 || input.CreatedBy <= 0 {
 		return nil, ErrInviteCodeInvalid
 	}
+	if err := validateInviteCodeNote(input.Note); err != nil {
+		return nil, err
+	}
+	if err := validateInviteCodeGroupID(input.AccessGroupID); err != nil {
+		return nil, err
+	}
 	row, err := scanInviteCode(r.pool.QueryRow(ctx, `INSERT INTO invite_codes (code,label,note,access_group_id,max_uses,created_by) VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (code) DO NOTHING RETURNING `+inviteCodeColumns, input.Code, input.Label, input.Note, input.AccessGroupID, input.MaxUses, input.CreatedBy))
+	if isInviteCodeAccessGroupFKViolation(err) {
+		return nil, ErrInviteCodeInvalid
+	}
 	if !errors.Is(err, ErrInviteCodeNotFound) {
 		return row, err
 	}

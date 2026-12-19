@@ -151,8 +151,11 @@ func TestAPIKeyScopesAllow(t *testing.T) {
 		{"invitations allows invite codes top-up", []string{auth.ScopeAdminInvitations}, http.MethodPost, "/api/v2/admin/invite-codes/3/top-up", true},
 		{"invitations denies settings", []string{auth.ScopeAdminInvitations}, http.MethodPut, "/api/v2/admin/settings", false},
 		{"requests moderate allows list", []string{auth.ScopeAdminRequestsModerate}, http.MethodGet, "/api/v2/admin/requests", true},
-		{"requests moderate allows detail metadata", []string{auth.ScopeAdminRequestsModerate}, http.MethodGet, "/api/v2/requests/detail/movie/1022789", true},
-		{"requests moderate allows owner profiles", []string{auth.ScopeAdminRequestsModerate}, http.MethodGet, "/api/v2/profiles", true},
+		{"requests moderate allows admin media detail movie", []string{auth.ScopeAdminRequestsModerate}, http.MethodGet, "/api/v2/admin/requests/media-detail/movie/1022789", true},
+		{"requests moderate allows admin media detail series", []string{auth.ScopeAdminRequestsModerate}, http.MethodGet, "/api/v2/admin/requests/media-detail/series/95396", true},
+		{"requests moderate denies nested admin media detail", []string{auth.ScopeAdminRequestsModerate}, http.MethodGet, "/api/v2/admin/requests/media-detail/movie/1022789/extra", false},
+		{"requests moderate denies user detail metadata", []string{auth.ScopeAdminRequestsModerate}, http.MethodGet, "/api/v2/requests/detail/movie/1022789", false},
+		{"requests moderate denies owner profiles", []string{auth.ScopeAdminRequestsModerate}, http.MethodGet, "/api/v2/profiles", false},
 		{"requests moderate allows approve", []string{auth.ScopeAdminRequestsModerate}, http.MethodPost, "/api/v2/admin/requests/req-1/approve", true},
 		{"requests moderate allows decline", []string{auth.ScopeAdminRequestsModerate}, http.MethodPost, "/api/v2/admin/requests/req-1/decline", true},
 		{"requests moderate denies request settings", []string{auth.ScopeAdminRequestsModerate}, http.MethodPut, "/api/v2/admin/request-settings", false},
@@ -538,5 +541,45 @@ func TestScopedAPIKeyDelegatedAuditAttribution(t *testing.T) {
 	}
 	if got := run([]string{auth.ScopeAdminUsers}, "not-a-number"); got != nil {
 		t.Fatalf("invalid header should be ignored, got %d", *got)
+	}
+}
+
+func TestRequireAuthRejectsAdminAudienceScopeForDemotedUser(t *testing.T) {
+	run := func(role string, scopes []string, path string) int {
+		key := &models.APIKey{ID: 12, UserID: 7, Key: "sa_test", Scopes: scopes}
+		owner := &models.User{ID: 7, Role: role, Enabled: true}
+		am := NewAuthMiddleware(nil, nil, &fakeAPIKeyValidator{key: key}, &fakeAPIKeyUserLoader{user: owner})
+		h := am.RequireAuth(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(http.StatusOK)
+		}))
+		req := httptest.NewRequest(http.MethodGet, path, nil)
+		req.Header.Set("Authorization", "Bearer sa_test")
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		return rec.Code
+	}
+
+	// Demoted admin (role=user) carrying ANY admin-audience scope is rejected immediately with 403,
+	// even on shared/user-accessible routes admitted by another scope on the same key.
+	if code := run(models.RoleUser, []string{auth.ScopeAdminUsers}, "/api/v2/admin/users"); code != http.StatusForbidden {
+		t.Fatalf("demoted admin with admin:users = %d, want 403", code)
+	}
+	if code := run(models.RoleUser, []string{auth.ScopeAdminMonitorRead}, "/api/v2/events/capabilities"); code != http.StatusForbidden {
+		t.Fatalf("demoted admin with admin:monitor:read on events/capabilities = %d, want 403", code)
+	}
+	if code := run(models.RoleUser, []string{auth.ScopeAdminRequestsModerate}, "/api/v2/admin/requests/media-detail/movie/949"); code != http.StatusForbidden {
+		t.Fatalf("demoted admin with admin:requests:moderate = %d, want 403", code)
+	}
+	if code := run(models.RoleUser, []string{auth.ScopeCatalogRead, auth.ScopeAdminUsers}, "/api/v2/account/me"); code != http.StatusForbidden {
+		t.Fatalf("demoted admin with mixed scopes on /account/me = %d, want 403", code)
+	}
+
+	// User-only scoped key on a regular user continues to work.
+	if code := run(models.RoleUser, []string{auth.ScopeCatalogRead}, "/api/v2/account/me"); code != http.StatusOK {
+		t.Fatalf("user-scoped key for regular user = %d, want 200", code)
+	}
+	// Active admin with admin-audience scope continues to work.
+	if code := run(models.RoleAdmin, []string{auth.ScopeAdminRequestsModerate}, "/api/v2/admin/requests/media-detail/movie/949"); code != http.StatusOK {
+		t.Fatalf("admin with admin:requests:moderate = %d, want 200", code)
 	}
 }

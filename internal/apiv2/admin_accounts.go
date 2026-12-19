@@ -153,10 +153,12 @@ type AdminAccountProfile struct {
 	SyncID *string `json:"sync_id" nullable:"true" format:"uuid" doc:"The profile's shared ID: a lower-case UUID that is the same for this profile on every server its person uses; null when the profile has none"`
 	Name   string  `json:"name"`
 	ProfileAvatar
-	HasPIN     bool            `json:"has_pin" doc:"Whether the profile is locked with a PIN"`
-	IsPrimary  bool            `json:"is_primary" doc:"The household parent (not the server admin role)"`
-	IsChild    bool            `json:"is_child"`
-	LastSeenAt NullableInstant `json:"last_seen_at" doc:"Latest time any device reported this profile; null when no device has"`
+	HasPIN           bool            `json:"has_pin" doc:"Whether the profile is locked with a PIN"`
+	IsPrimary        bool            `json:"is_primary" doc:"The household parent (not the server admin role)"`
+	IsChild          bool            `json:"is_child"`
+	MaxContentRating string          `json:"max_content_rating" required:"false" doc:"Content-rating ceiling; empty means none" example:"PG-13"`
+	MaxAdvisoryAge   *int            `json:"max_advisory_age" required:"false" nullable:"true" minimum:"1" maximum:"21" doc:"Advisory-age limit; null means no limit" example:"12"`
+	LastSeenAt       NullableInstant `json:"last_seen_at" doc:"Latest time any device reported this profile; null when no device has"`
 }
 type AdminAccountProfilesOutput struct {
 	Body Collection[AdminAccountProfile]
@@ -195,6 +197,8 @@ func adminAccountError(err error) *Problem {
 		return NewProblem(TypeConflict, "Already impersonating an account.")
 	case errors.Is(err, auth.ErrImpersonationNotAllowed):
 		return NewProblem(TypePermissionDenied, "Impersonation is not allowed.")
+	case errors.Is(err, auth.ErrScopedAdminTarget):
+		return NewProblem(TypePermissionDenied, "A scoped API key may not modify an admin account.")
 	}
 	return serviceProblem(err)
 }
@@ -212,26 +216,30 @@ func (reg *Registry) adminAccounts() (AdminAccountService, *Problem) {
 	return reg.deps.AdminAccounts, nil
 }
 func (reg *Registry) adminAccountGuard(ctx context.Context, in AdminAccountInput) (int, int64, int64, *Problem) {
+	_, id, revision, groupRevision, p := reg.adminAccountGuardSnapshot(ctx, in)
+	return id, revision, groupRevision, p
+}
+func (reg *Registry) adminAccountGuardSnapshot(ctx context.Context, in AdminAccountInput) (handlers.AdminAccountView, int, int64, int64, *Problem) {
 	svc, p := reg.adminAccounts()
 	if p != nil {
-		return 0, 0, 0, p
+		return handlers.AdminAccountView{}, 0, 0, 0, p
 	}
 	id, p := adminAccountID(in.ID)
 	if p != nil {
-		return 0, 0, 0, p
+		return handlers.AdminAccountView{}, 0, 0, 0, p
 	}
 	snapshot, err := svc.GetAdminAccount(ctx, id)
 	if err != nil {
-		return 0, 0, 0, adminAccountError(err)
+		return handlers.AdminAccountView{}, 0, 0, 0, adminAccountError(err)
 	}
 	if p = EvaluateGuardedPreconditions(in.IfMatch, in.IfNoneMatch, adminAccountTag(ctx, id, snapshot.Revision, snapshot.GroupRevision)); p != nil {
-		return 0, 0, 0, p
+		return handlers.AdminAccountView{}, 0, 0, 0, p
 	}
 	revision := snapshot.Revision
 	if strings.TrimSpace(in.IfMatch) == "*" {
 		revision = -1
 	}
-	return id, revision, snapshot.GroupRevision, nil
+	return snapshot, id, revision, snapshot.GroupRevision, nil
 }
 func (b AdminAccountPolicyInput) model(raw []byte) (models.UpdateUserInput, *Problem) {
 	var m map[string]json.RawMessage
@@ -354,9 +362,12 @@ func registerAdminAccounts(reg *Registry) {
 	del.Description = "Deleting the last usable break-glass admin while local password sign-in is off (auth.local_password_login) is 409 break_glass_required. On a server with an avatar store, the delete first takes the account's avatar lock: while an avatar write on the account holds it for 30 seconds, the account is not deleted and the answer is 503 dependency_unavailable with Retry-After: 30; repeat it then. Deleting the account also removes its uploaded avatar files, on a best-effort basis."
 	del.Errors = append(del.Errors, http.StatusConflict)
 	Register(reg, del, func(ctx context.Context, in *AdminAccountInput) (*struct{}, error) {
-		id, rev, groupRev, p := reg.adminAccountGuard(ctx, *in)
+		snapshot, id, rev, groupRev, p := reg.adminAccountGuardSnapshot(ctx, *in)
 		if p != nil {
 			return nil, p
+		}
+		if scopedAPIKey(ctx) && snapshot.User.Role == models.RoleAdmin {
+			return nil, NewProblem(TypePermissionDenied, "A scoped API key may not delete an admin account.")
 		}
 		if err := reg.deps.AdminAccounts.DeleteAdminAccount(ctx, id, rev, groupRev); err != nil {
 			return nil, adminAccountError(err)
@@ -419,7 +430,18 @@ func registerAdminAccounts(reg *Registry) {
 		}
 		items := make([]AdminAccountProfile, 0, len(rows))
 		for _, row := range rows {
-			items = append(items, AdminAccountProfile{ID: ID(row.ID), SyncID: syncIDOf(row.SyncID), Name: row.Name, ProfileAvatar: profileAvatarOf(row.Avatar, row.AvatarURL, row.AvatarSource), HasPIN: row.HasPIN, IsPrimary: row.IsPrimary, IsChild: row.IsChild, LastSeenAt: nullableInstantOf(row.LastSeenAt)})
+			items = append(items, AdminAccountProfile{
+				ID:               ID(row.ID),
+				SyncID:           syncIDOf(row.SyncID),
+				Name:             row.Name,
+				ProfileAvatar:    profileAvatarOf(row.Avatar, row.AvatarURL, row.AvatarSource),
+				HasPIN:           row.HasPIN,
+				IsPrimary:        row.IsPrimary,
+				IsChild:          row.IsChild,
+				MaxContentRating: row.MaxContentRating,
+				MaxAdvisoryAge:   advisoryAgeOf(row.MaxAdvisoryAge),
+				LastSeenAt:       nullableInstantOf(row.LastSeenAt),
+			})
 		}
 		return &AdminAccountProfilesOutput{Body: Paginated(items, "")}, nil
 	})

@@ -1,9 +1,12 @@
 package backup
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 	"testing"
+
+	"github.com/Silo-Server/silo-server/internal/access"
 )
 
 // TestCarrySmartRulesOnASchemaWithoutRuleFunctionsDB covers a restore that reads
@@ -140,5 +143,11 @@ func TestCarryAuthorityOnASchemaWithoutGroupStreamPoolsDB(t *testing.T) {
 	if invitee.MaxStreams != 2 || invitee.GroupMaxStreams != 0 || invitee.GroupMaxTranscodes != 0 {
 		t.Fatalf("inviteeAccess policy = {MaxStreams:%d GroupMaxStreams:%d GroupMaxTranscodes:%d}, want {2 0 0}",
 			invitee.MaxStreams, invitee.GroupMaxStreams, invitee.GroupMaxTranscodes)
+	}
+
+	// Missing access group must fail closed rather than falling back to NoGroupPolicy.
+	missingGroupID := int64(999999999)
+	if _, _, err := inviteeAccess(ctx, tx, inviteeGrant{role: "user", groupID: &missingGroupID}, poolCols); !errors.Is(err, access.ErrGroupNotFound) {
+		t.Fatalf("inviteeAccess missing group err = %v, want access.ErrGroupNotFound", err)
 	}
 }

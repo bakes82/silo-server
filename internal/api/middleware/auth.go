@@ -155,6 +155,11 @@ func (am *AuthMiddleware) RequireAuth(next http.Handler) http.Handler {
 				return
 			}
 
+			if auth.HasAdminAPIKeyScope(apiKey.Scopes) && user.Role != models.RoleAdmin {
+				writeForbidden(w, "Admin API key scopes require an administrator account")
+				return
+			}
+
 			if !apiKeyScopesAllow(apiKey.Scopes, r) {
 				writeForbidden(w, "API key scopes do not permit this route")
 				return

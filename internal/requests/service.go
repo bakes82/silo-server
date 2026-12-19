@@ -767,6 +767,70 @@ func (s *Service) GetDetail(ctx context.Context, viewer Viewer, mediaType MediaT
 	return detail, nil
 }
 
+// GetAdminMediaDetail fetches TMDB metadata for an administrator inspecting a
+// request title, without viewer profile lookups, content-rating filtering,
+// library/request/watchlist state, or observeDetail watchlist side effects.
+func (s *Service) GetAdminMediaDetail(ctx context.Context, viewer Viewer, mediaType MediaType, tmdbID int) (*AdminMediaDetail, error) {
+	if !viewer.IsAdmin {
+		return nil, ErrForbidden
+	}
+	if s == nil || s.tmdb == nil {
+		return nil, fmt.Errorf("request service is not configured")
+	}
+	mediaType, err := normalizeMediaType(mediaType)
+	if err != nil {
+		return nil, err
+	}
+	if tmdbID <= 0 {
+		return nil, fmt.Errorf("%w: tmdb id is required", ErrInvalidInput)
+	}
+
+	raw, err := s.tmdb.GetMediaDetail(ctx, string(mediaType), tmdbID)
+	if err != nil {
+		return nil, err
+	}
+	if raw == nil {
+		return nil, ErrNotFound
+	}
+
+	detail := &AdminMediaDetail{
+		MediaType:           mediaType,
+		TMDBID:              raw.ID,
+		Title:               raw.Title,
+		OriginalTitle:       raw.OriginalTitle,
+		OriginalLanguage:    raw.OriginalLanguage,
+		OriginCountries:     raw.OriginCountries,
+		Tagline:             raw.Tagline,
+		Overview:            raw.Overview,
+		ReleaseDate:         raw.ReleaseDate,
+		Year:                raw.Year,
+		Runtime:             raw.Runtime,
+		Genres:              raw.Genres,
+		VoteAverage:         raw.VoteAverage,
+		VoteCount:           raw.VoteCount,
+		Status:              raw.Status,
+		ContentRating:       raw.ContentRating,
+		ProductionCompanies: raw.ProductionCompanies,
+		Networks:            raw.Networks,
+		NumberOfSeasons:     raw.NumberOfSeasons,
+		NumberOfEpisodes:    raw.NumberOfEpisodes,
+		Director:            raw.Director,
+		Creators:            raw.Creators,
+	}
+	if len(raw.Cast) > 0 {
+		detail.Cast = make([]MediaCastMember, 0, len(raw.Cast))
+		for _, member := range raw.Cast {
+			detail.Cast = append(detail.Cast, MediaCastMember{
+				Name:        member.Name,
+				Character:   member.Character,
+				ProfilePath: member.ProfilePath,
+				Order:       member.Order,
+			})
+		}
+	}
+	return detail, nil
+}
+
 func (s *Service) CreateRequest(ctx context.Context, viewer Viewer, input CreateRequestInput) (*Request, error) {
 	if err := validateViewer(viewer); err != nil {
 		return nil, err

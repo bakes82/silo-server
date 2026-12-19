@@ -54,6 +54,9 @@ var (
 	// ErrOwnershipTarget refuses transferring ownership to an account that
 	// is not another enabled admin.
 	ErrOwnershipTarget = errors.New("ownership can only move to another enabled admin account")
+	// ErrScopedAdminTarget refuses a scoped API key modifying or revoking
+	// sessions on an admin account.
+	ErrScopedAdminTarget = errors.New("a scoped API key may not modify an admin account")
 )
 
 // OwnerActor is the account making a change, as the Owner rules see it. The
@@ -113,6 +116,9 @@ func lockAdminActorAndTarget(ctx context.Context, tx pgx.Tx, actorID, userID int
 	}
 	if actor == nil || actor.Role != models.RoleAdmin || !actor.Enabled {
 		return ErrAdminProtected
+	}
+	if claims := ClaimsFromContext(ctx); claims != nil && len(claims.APIKeyScopes) > 0 && target.Role == models.RoleAdmin {
+		return ErrScopedAdminTarget
 	}
 	return CheckOwnerTarget(OwnerActor{ID: actor.ID, IsOwner: actor.IsOwner}, target)
 }

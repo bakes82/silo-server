@@ -596,6 +596,9 @@ func (s *GroupStore) UpdateConditional(ctx context.Context, id int64, input Upda
 	if input.IsDefault != nil {
 		nextIsDefault = *input.IsDefault
 	}
+	if guard.RequireChildGroup && next.ParentGroupID == nil {
+		return nil, ErrGroupChildRequired
+	}
 	if err := ValidateGroupStreamPoolLimits(next.MaxStreams, next.MaxTranscodes, next.GroupMaxStreams, next.GroupMaxTranscodes); err != nil {
 		return nil, err
 	}
@@ -684,6 +687,9 @@ func (s *GroupStore) DeleteConditional(ctx context.Context, id int64, guard Grou
 	if err = refuseGroupWithChildren(ctx, tx, id); err != nil {
 		return err
 	}
+	if err = disableInviteCodesForGroup(ctx, tx, id); err != nil {
+		return err
+	}
 	if _, err = tx.Exec(ctx, `DELETE FROM access_groups WHERE id=$1`, id); err != nil {
 		return err
 	}
@@ -728,6 +734,9 @@ func (s *GroupStore) DeleteMovingMembers(ctx context.Context, id int64, guard Gr
 		return err
 	}
 	if err = refuseGroupWithChildren(ctx, tx, id); err != nil {
+		return err
+	}
+	if err = disableInviteCodesForGroup(ctx, tx, id); err != nil {
 		return err
 	}
 	memberAudits, err := moveGroupMembersToDefault(ctx, tx, id)
@@ -856,16 +865,32 @@ func isGroupDuplicate(err error) bool {
 	return errors.As(err, &pgErr) && pgErr.Code == "23505"
 }
 
+// disableInviteCodesForGroup disables any invite code bound to group id and
+// clears its access_group_id before the group is deleted, so the FK's
+// ON DELETE SET NULL never silently widens an active invite code to the
+// server's default access group.
+func disableInviteCodesForGroup(ctx context.Context, tx pgx.Tx, id int64) error {
+	if _, err := tx.Exec(ctx, `UPDATE invite_codes SET enabled = false, access_group_id = NULL, updated_at = NOW() WHERE access_group_id = $1`, id); err != nil {
+		return fmt.Errorf("disabling invite codes for access group %d: %w", id, err)
+	}
+	return nil
+}
+
 // GroupPrecondition explicitly distinguishes a current-resource wildcard from a revision.
 type GroupPrecondition struct {
-	Revision int64
-	Any      bool
+	Revision          int64
+	Any               bool
+	RequireChildGroup bool
 }
 
 func (g GroupPrecondition) valid() bool { return g.Any && g.Revision == 0 || !g.Any && g.Revision > 0 }
 
 var ErrGroupInvalidPrecondition = errors.New("invalid access group precondition")
 var ErrGroupRevisionConflict = errors.New("access group configuration changed")
+
+// ErrGroupChildRequired reports an operation restricted to child access groups
+// that targeted a top-level group or attempted to detach a child group.
+var ErrGroupChildRequired = errors.New("operation is restricted to child access groups")
 
 type GroupRevisionConflict struct{ Current *Group }
 
@@ -895,6 +920,9 @@ func lockGroup(ctx context.Context, tx pgx.Tx, id int64, guard GroupPrecondition
 	g, err := ReadGroupInTransaction(ctx, tx, id)
 	if err != nil {
 		return nil, err
+	}
+	if guard.RequireChildGroup && g.ParentGroupID == nil {
+		return nil, ErrGroupChildRequired
 	}
 	if !guard.Any && guard.Revision != g.Revision {
 		return nil, &GroupRevisionConflict{Current: g}

@@ -155,6 +155,8 @@ func groupProblem(ctx context.Context, err error) *Problem {
 		return NewProblem(TypeValidationFailed, "Invalid access group stream eviction policy.")
 	case errors.Is(err, access.ErrGroupInvalidStreamPool):
 		return NewProblem(TypeValidationFailed, "Per-account stream and transcode limits cannot exceed the access group pool limits.")
+	case errors.Is(err, access.ErrGroupChildRequired):
+		return NewProblem(TypePermissionDenied, "A scoped API key may only modify or delete child access groups.")
 	case errors.Is(err, handlers.ErrInvalidAccessGroup):
 		return NewProblem(TypeValidationFailed, "Invalid access group configuration.")
 	case errors.Is(err, handlers.ErrAccessGroupUnavailable):
@@ -167,10 +169,11 @@ func groupGuard(ctx context.Context, match, none string, g *access.Group) (acces
 	if p := EvaluateGuardedPreconditions(match, none, groupTag(ctx, g)); p != nil {
 		return access.GroupPrecondition{}, p
 	}
+	scoped := scopedAPIKey(ctx)
 	if strings.TrimSpace(match) == "*" {
-		return access.GroupPrecondition{Any: true}, nil
+		return access.GroupPrecondition{Any: true, RequireChildGroup: scoped}, nil
 	}
-	return access.GroupPrecondition{Revision: g.Revision}, nil
+	return access.GroupPrecondition{Revision: g.Revision, RequireChildGroup: scoped}, nil
 }
 func (reg *Registry) accessGroups() (AdminAccessGroupService, *Problem) {
 	if reg.deps.AdminAccessGroups == nil {

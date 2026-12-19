@@ -71,6 +71,8 @@ func TestAdminInviteCodeLifecycle(t *testing.T) {
 	}
 	f.err = auth.ErrInviteCodeConflict
 	requireProblem(t, do(t, h, "POST", path, `{"code":"SYNTHETIC","max_uses":10}`, actingRequestAdmin), TypeConflict)
+	f.err = auth.ErrInviteCodeInvalid
+	requireProblem(t, do(t, h, "POST", path, `{"code":"SYNTHETIC","access_group_id":"999","max_uses":10}`, actingRequestAdmin), TypeValidationFailed)
 	f.err = auth.ErrInviteCodeNotFound
 	requireProblem(t, do(t, h, "DELETE", path+"/7", "", actingRequestAdmin), TypeNotFound)
 }
@@ -82,10 +84,19 @@ func TestAdminInviteCodeGatesAndCursor(t *testing.T) {
 	path := Prefix + "/admin/invite-codes"
 	requireProblem(t, do(t, h, "GET", path, "", requestOwner), TypePermissionDenied)
 	requireProblem(t, do(t, h, "GET", path, "", nil), TypeAuthenticationRequired)
-	for _, body := range []string{`{"max_uses":1}`, `{"code":"","max_uses":1}`, `{"code":"SYNTHETIC","max_uses":0}`, `{"code":"SYNTHETIC","max_uses":1,"label":null}`} {
+	for _, body := range []string{
+		`{"max_uses":1}`,
+		`{"code":"","max_uses":1}`,
+		`{"code":"SYNTHETIC","max_uses":0}`,
+		`{"code":"SYNTHETIC","max_uses":1,"label":null}`,
+		`{"code":"SYNTHETIC","max_uses":1,"access_group_id":""}`,
+		`{"code":"SYNTHETIC","max_uses":1,"access_group_id":"0"}`,
+		`{"code":"SYNTHETIC","max_uses":1,"access_group_id":"01"}`,
+	} {
 		requireProblem(t, do(t, h, "POST", path, body, actingRequestAdmin), TypeValidationFailed)
 	}
 	requireProblem(t, do(t, h, "PUT", path+"/7", `{"enabled":null}`, actingRequestAdmin), TypeValidationFailed)
+	requireProblem(t, do(t, h, "PUT", path+"/7", `{"access_group_id":""}`, actingRequestAdmin), TypeValidationFailed)
 	requireProblem(t, do(t, h, "POST", path+"/7/top-up", `{"additional_uses":0}`, actingRequestAdmin), TypeValidationFailed)
 	if f.writes != 0 || f.reads != 0 {
 		t.Fatal("rejected request reached service")

@@ -41,6 +41,8 @@ type AdminProfileView struct {
 	SyncID                          string // "" for a profile in no profile set
 	Avatar, AvatarURL, AvatarSource string
 	HasPIN, IsPrimary, IsChild      bool
+	MaxContentRating                string
+	MaxAdvisoryAge                  int
 	LastSeenAt                      *time.Time
 }
 
@@ -346,6 +348,9 @@ func (h *AdminHandler) DeleteAdminAccount(ctx context.Context, id int, revision,
 					return false, auth.ErrAdminUserRevision
 				}
 			}
+			if apimw.IsScopedAPIKey(ctx) && current.Role == roleAdmin {
+				return false, apiError(http.StatusForbidden, "insufficient_scope", "A scoped API key may not delete an admin account")
+			}
 			if err := auth.CheckOwnerDelete(actor, current); err != nil {
 				return false, ownerError(err)
 			}
@@ -481,7 +486,17 @@ func (h *AdminHandler) ListAdminAccountProfiles(ctx context.Context, id int) ([]
 	lastSeen := profileLastSeen(devices)
 	result := make([]AdminProfileView, 0, len(rows))
 	for _, row := range rows {
-		view := AdminProfileView{ID: row.ID, SyncID: row.SyncID, Name: strings.TrimSpace(row.Name), Avatar: profileavatar.Reference(row.ID, row.Avatar), HasPIN: row.PINHash != "", IsPrimary: row.IsPrimary, IsChild: row.IsChild}
+		view := AdminProfileView{
+			ID:               row.ID,
+			SyncID:           row.SyncID,
+			Name:             strings.TrimSpace(row.Name),
+			Avatar:           profileavatar.Reference(row.ID, row.Avatar),
+			HasPIN:           row.PINHash != "",
+			IsPrimary:        row.IsPrimary,
+			IsChild:          row.IsChild,
+			MaxContentRating: row.MaxContentRating,
+			MaxAdvisoryAge:   row.MaxAdvisoryAge,
+		}
 		view.AvatarSource, view.AvatarURL = h.resolveProfileAvatar(ctx, view.Avatar)
 		if at, ok := lastSeen[row.ID]; ok {
 			view.LastSeenAt = &at

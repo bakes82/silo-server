@@ -99,11 +99,14 @@ func inviteCodeOf(row *models.InviteCode) AdminInviteCode {
 }
 
 func parseInviteCodeGroupID(raw *ID) (*int64, *Problem) {
-	if raw == nil || *raw == "" {
+	if raw == nil {
 		return nil, nil
 	}
+	if *raw == "" {
+		return nil, NewProblem(TypeValidationFailed, "Invalid access_group_id.")
+	}
 	n, err := strconv.ParseInt(string(*raw), 10, 64)
-	if err != nil || n <= 0 {
+	if err != nil || n <= 0 || strconv.FormatInt(n, 10) != string(*raw) {
 		return nil, NewProblem(TypeValidationFailed, "Invalid access_group_id.")
 	}
 	return &n, nil

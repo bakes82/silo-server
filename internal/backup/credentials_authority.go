@@ -646,8 +646,11 @@ func readGroupPolicyInTx(ctx context.Context, tx pgx.Tx, groupID int64, poolCols
 		return p, err
 	}
 	parent, err := readSingleGroupPolicyInTx(ctx, tx, *p.ParentGroupID, poolCols)
-	if err != nil || parent == nil {
-		return p, err
+	if err != nil {
+		return nil, err
+	}
+	if parent == nil {
+		return nil, nil
 	}
 	clamped := access.ClampChildGroupPolicy(*p, *parent)
 	return &clamped, nil
@@ -717,6 +720,11 @@ func inviteeAccess(ctx context.Context, tx pgx.Tx, g inviteeGrant, poolCols stri
 	if err != nil {
 		return nil, access.EffectiveUserPolicy{}, fmt.Errorf("reading access group %d: %w", *user.AccessGroupID, err)
 	}
+	if policy == nil {
+		// Fail closed when a referenced access group is missing in this
+		// snapshot rather than falling back to NoGroupPolicy.
+		return nil, access.EffectiveUserPolicy{}, fmt.Errorf("access group %d: %w", *user.AccessGroupID, access.ErrGroupNotFound)
+	}
 	return user, access.ApplyGroupPolicy(user, policy), nil
 }
 
@@ -746,6 +754,12 @@ func inviteePolicies(ctx context.Context, tx pgx.Tx, tables []secretTable, live 
 				continue
 			}
 			policy, err := inviteePolicy(ctx, tx, g, poolCols)
+			if errors.Is(err, access.ErrGroupNotFound) {
+				// The grant's access group is absent in this snapshot; omit it
+				// from the carried-grant set so carryInto fails closed and
+				// drops the credential instead of widening it.
+				continue
+			}
 			if err != nil {
 				return nil, err
 			}

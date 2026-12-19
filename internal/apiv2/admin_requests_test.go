@@ -160,6 +160,34 @@ func (f *fakeAdminRequests) Cancel(_ context.Context, v mediarequests.Viewer, id
 func (f *fakeAdminRequests) Retry(_ context.Context, v mediarequests.Viewer, id string) (*mediarequests.Request, error) {
 	return f.moderate(v, "retry", id, "")
 }
+func (f *fakeAdminRequests) GetAdminMediaDetail(_ context.Context, v mediarequests.Viewer, mediaType mediarequests.MediaType, tmdbID int) (*mediarequests.AdminMediaDetail, error) {
+	f.viewer = v
+	return &mediarequests.AdminMediaDetail{
+		MediaType:           mediaType,
+		TMDBID:              tmdbID,
+		Title:               "Heat",
+		OriginalTitle:       "Heat",
+		OriginalLanguage:    "en",
+		OriginCountries:     []string{"US"},
+		Tagline:             "A Los Angeles crime saga.",
+		Overview:            "Obsessive master thief Neil McCauley.",
+		ReleaseDate:         "1995-12-15",
+		Year:                1995,
+		Runtime:             170,
+		Genres:              []string{"Action", "Crime", "Drama"},
+		VoteAverage:         7.9,
+		VoteCount:           7000,
+		Status:              "Released",
+		ContentRating:       "R",
+		ProductionCompanies: []string{"Regency Enterprises"},
+		Networks:            []string{},
+		NumberOfSeasons:     0,
+		NumberOfEpisodes:    0,
+		Director:            "Michael Mann",
+		Creators:            []string{},
+		Cast:                []mediarequests.MediaCastMember{{Name: "Al Pacino", Character: "Vincent Hanna", ProfilePath: "/pacino.jpg", Order: 0}},
+	}, nil
+}
 func adminRequestsHandler(f *fakeAdminRequests) http.Handler {
 	deps := requestDeps(fixtureRequests())
 	deps.AdminRequests = f

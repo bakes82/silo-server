@@ -28,7 +28,11 @@ type fakeTokens struct{ claims map[string]*auth.Claims }
 
 func (f fakeTokens) ValidateToken(tok string) (*auth.Claims, error) {
 	if c, ok := f.claims[tok]; ok {
-		return c, nil
+		if c == nil {
+			return nil, nil
+		}
+		cloned := *c
+		return &cloned, nil
 	}
 	return nil, errors.New("bad token")
 }

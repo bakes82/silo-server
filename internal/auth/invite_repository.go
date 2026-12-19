@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"math/big"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -33,7 +34,29 @@ func NewInviteCodeRepository(pool *pgxpool.Pool) *InviteCodeRepository {
 	return &InviteCodeRepository{pool: pool}
 }
 
-const inviteCodeColumns = `id, code, label, note, access_group_id, max_uses, use_count, created_by, enabled, created_at, updated_at`
+const (
+	inviteCodeColumns      = `id, code, label, note, access_group_id, max_uses, use_count, created_by, enabled, created_at, updated_at`
+	maxInviteCodeNoteRunes = 512
+)
+
+func validateInviteCodeNote(note string) error {
+	if utf8.RuneCountInString(note) > maxInviteCodeNoteRunes {
+		return ErrInviteCodeInvalid
+	}
+	return nil
+}
+
+func validateInviteCodeGroupID(groupID *int64) error {
+	if groupID != nil && *groupID <= 0 {
+		return ErrInviteCodeInvalid
+	}
+	return nil
+}
+
+func isInviteCodeAccessGroupFKViolation(err error) bool {
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && pgErr.Code == "23503" && pgErr.ConstraintName == "invite_codes_access_group_id_fkey"
+}
 
 func scanInviteCode(row pgx.Row) (*models.InviteCode, error) {
 	var ic models.InviteCode
@@ -52,6 +75,12 @@ func scanInviteCode(row pgx.Row) (*models.InviteCode, error) {
 
 // Create inserts a new invite code. If input.Code is empty, a random 8-char code is generated.
 func (r *InviteCodeRepository) Create(ctx context.Context, input models.CreateInviteCodeInput) (*models.InviteCode, error) {
+	if err := validateInviteCodeNote(input.Note); err != nil {
+		return nil, err
+	}
+	if err := validateInviteCodeGroupID(input.AccessGroupID); err != nil {
+		return nil, err
+	}
 	code := input.Code
 	if code == "" {
 		var err error
@@ -66,7 +95,11 @@ func (r *InviteCodeRepository) Create(ctx context.Context, input models.CreateIn
 		RETURNING ` + inviteCodeColumns
 
 	row := r.pool.QueryRow(ctx, query, code, input.Label, input.Note, input.AccessGroupID, input.MaxUses, input.CreatedBy)
-	return scanInviteCode(row)
+	ic, err := scanInviteCode(row)
+	if isInviteCodeAccessGroupFKViolation(err) {
+		return nil, ErrInviteCodeInvalid
+	}
+	return ic, err
 }
 
 // GetByCode retrieves an invite code by its code string.
@@ -119,6 +152,9 @@ func (r *InviteCodeRepository) Update(ctx context.Context, id int, input models.
 		argIndex++
 	}
 	if input.Note != nil {
+		if err := validateInviteCodeNote(*input.Note); err != nil {
+			return err
+		}
 		setClauses = append(setClauses, fmt.Sprintf("note = $%d", argIndex))
 		args = append(args, *input.Note)
 		argIndex++
@@ -126,6 +162,9 @@ func (r *InviteCodeRepository) Update(ctx context.Context, id int, input models.
 	if input.ClearAccessGroup {
 		setClauses = append(setClauses, "access_group_id = NULL")
 	} else if input.AccessGroupID != nil {
+		if err := validateInviteCodeGroupID(input.AccessGroupID); err != nil {
+			return err
+		}
 		setClauses = append(setClauses, fmt.Sprintf("access_group_id = $%d", argIndex))
 		args = append(args, *input.AccessGroupID)
 		argIndex++
@@ -154,6 +193,9 @@ func (r *InviteCodeRepository) Update(ctx context.Context, id int, input models.
 
 	tag, err := r.pool.Exec(ctx, query, args...)
 	if err != nil {
+		if isInviteCodeAccessGroupFKViolation(err) {
+			return ErrInviteCodeInvalid
+		}
 		return fmt.Errorf("updating invite code: %w", err)
 	}
 	if tag.RowsAffected() == 0 {

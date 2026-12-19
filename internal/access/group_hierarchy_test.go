@@ -193,3 +193,15 @@ func TestApplyGroupPolicyHierarchyAndPriority(t *testing.T) {
 		t.Fatalf("WiderThan priority = %+v, want [stream_priority]", diffs)
 	}
 }
+
+func TestGroupPreconditionRequireChildGroupValidity(t *testing.T) {
+	if !(GroupPrecondition{Any: true, RequireChildGroup: true}).valid() {
+		t.Fatal("wildcard precondition with RequireChildGroup must be valid")
+	}
+	if !(GroupPrecondition{Revision: 3, RequireChildGroup: true}).valid() {
+		t.Fatal("revision precondition with RequireChildGroup must be valid")
+	}
+	if (GroupPrecondition{RequireChildGroup: true}).valid() {
+		t.Fatal("zero precondition without Any or Revision must be invalid")
+	}
+}

@@ -3,6 +3,7 @@ package handlers
 import (
 	"context"
 	"errors"
+	"net/http"
 	"slices"
 	"testing"
 
@@ -16,18 +17,22 @@ import (
 // otherwise. A non-nil revokeErr fails every revocation; revokes counts the
 // revocations that ran.
 type fakeAdminLoginSessionStore struct {
-	session   *models.AuthSession
-	revokeErr error
-	revokes   *int
+	session    *models.AuthSession
+	revokeErr  error
+	revokes    *int
+	lastClaims **auth.Claims
 }
 
 func (fakeAdminLoginSessionStore) ListByUserPage(context.Context, int, *auth.SessionKey, int) ([]*models.AuthSession, error) {
 	return nil, nil
 }
 
-func (f fakeAdminLoginSessionStore) RevokeAsAdmin(_ context.Context, _, userID int, sessionID *string) (int, error) {
+func (f fakeAdminLoginSessionStore) RevokeAsAdmin(ctx context.Context, _, userID int, sessionID *string) (int, error) {
 	if f.revokes != nil {
 		*f.revokes++
+	}
+	if f.lastClaims != nil {
+		*f.lastClaims = auth.ClaimsFromContext(ctx)
 	}
 	if f.revokeErr != nil {
 		return 0, f.revokeErr
@@ -126,4 +131,61 @@ func TestRevokeAdminLoginSessionWithdrawsEntriesTheSessionIssued(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestRevokeAdminLoginSessionsRejectsScopedAPIKeyOnAdmin(t *testing.T) {
+	const sid = "00000000-0000-0000-0000-000000000001"
+
+	for _, tt := range []struct {
+		name       string
+		claims     *auth.Claims
+		targetRole string
+		targetID   int
+		sessionID  *string
+		wantOK     bool
+	}{
+		{name: "scoped key cannot revoke all admin sessions", claims: scopedKeyClaims(), targetRole: models.RoleAdmin, targetID: 42},
+		{name: "scoped key cannot revoke single admin session", claims: scopedKeyClaims(), targetRole: models.RoleAdmin, targetID: 42, sessionID: new(sid)},
+		{name: "scoped key cannot revoke owner own sessions", claims: scopedKeyClaims(), targetRole: models.RoleAdmin, targetID: scopedKeyTestOwnerID},
+		{name: "scoped key may revoke regular user sessions", claims: scopedKeyClaims(), targetRole: models.RoleUser, targetID: 42, wantOK: true},
+		{name: "scoped key may revoke single regular user session", claims: scopedKeyClaims(), targetRole: models.RoleUser, targetID: 42, sessionID: new(sid), wantOK: true},
+		{name: "unscoped key may revoke admin sessions", claims: unscopedKeyClaims(), targetRole: models.RoleAdmin, targetID: 42, wantOK: true},
+		{name: "jwt admin may revoke admin sessions", claims: jwtAdminClaims(), targetRole: models.RoleAdmin, targetID: 42, wantOK: true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			h, _ := newScopedKeyAdminHandler(tt.targetRole)
+			var revokes int
+			var seenClaims *auth.Claims
+			h.loginSessions = fakeAdminLoginSessionStore{
+				session:    &models.AuthSession{ID: sid, UserID: tt.targetID},
+				revokes:    &revokes,
+				lastClaims: &seenClaims,
+			}
+
+			_, err := h.RevokeAdminLoginSessions(apimw.SetClaims(context.Background(), tt.claims), tt.targetID, tt.sessionID)
+			if tt.wantOK {
+				if err != nil {
+					t.Fatalf("unexpected error: %v", err)
+				}
+				if revokes != 1 {
+					t.Fatalf("revokes = %d, want 1", revokes)
+				}
+				if seenClaims == nil || seenClaims.UserID != tt.claims.UserID {
+					t.Fatalf("claims not propagated to RevokeAsAdmin: %+v", seenClaims)
+				}
+				return
+			}
+			requireAdminError(t, err, http.StatusForbidden, "insufficient_scope")
+			if revokes != 0 {
+				t.Fatalf("refused revocation called store (%d times)", revokes)
+			}
+		})
+	}
+
+	// Store-level atomic guard error (e.g., concurrent promotion TOCTOU inside lockAdminActorAndTarget)
+	// maps cleanly to 403 insufficient_scope.
+	h, _ := newScopedKeyAdminHandler(models.RoleUser)
+	h.loginSessions = fakeAdminLoginSessionStore{revokeErr: auth.ErrScopedAdminTarget}
+	_, err := h.RevokeAdminLoginSessions(apimw.SetClaims(context.Background(), scopedKeyClaims()), 42, nil)
+	requireAdminError(t, err, http.StatusForbidden, "insufficient_scope")
 }

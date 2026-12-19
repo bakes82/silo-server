@@ -264,6 +264,23 @@ func UserAPIKeyScopesOnly(scopes []string) bool {
 	return true
 }
 
+// HasAdminAPIKeyScope reports whether scopes contains at least one scope with
+// the admin audience.
+func HasAdminAPIKeyScope(scopes []string) bool {
+	if len(scopes) == 0 {
+		return false
+	}
+	catalog := APIKeyScopeCatalog()
+	for _, s := range scopes {
+		if slices.ContainsFunc(catalog, func(c APIKeyScope) bool {
+			return c.Name == s && c.Audience == APIKeyScopeAudienceAdmin
+		}) {
+			return true
+		}
+	}
+	return false
+}
+
 // APIKeyEventScopes are the user scopes that open the realtime events socket.
 // Each admits one channel there: catalog:read the catalog channel, watch:read
 // the acting profile's user_state, notifications the acting profile's
