@@ -915,8 +915,12 @@ func (r *UserRepository) CreateInvited(ctx context.Context, input models.CreateU
 	if enabled != signupEnabledValue {
 		return nil, ErrSignupDisabled
 	}
-	if err := redeemCode(ctx, tx, code); err != nil {
+	ic, err := redeemCode(ctx, tx, code)
+	if err != nil {
 		return nil, err
+	}
+	if ic.AccessGroupID != nil && input.AccessGroupID == nil {
+		input.AccessGroupID = ic.AccessGroupID
 	}
 	user, err := createUser(ctx, tx, input)
 	if err != nil {

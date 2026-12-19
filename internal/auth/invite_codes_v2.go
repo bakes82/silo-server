@@ -9,13 +9,23 @@ import (
 
 var ErrInviteCodeConflict = errors.New("invite code already exists with different configuration")
 
+func equalInt64Ptr(a, b *int64) bool {
+	if a == nil && b == nil {
+		return true
+	}
+	if a == nil || b == nil {
+		return false
+	}
+	return *a == *b
+}
+
 // CreateNamed uses the caller's code as the unique creation identity. A retry
 // never changes an existing code's configuration or replenishes its uses.
 func (r *InviteCodeRepository) CreateNamed(ctx context.Context, input models.CreateInviteCodeInput) (*models.InviteCode, error) {
 	if input.Code == "" || input.MaxUses <= 0 || input.CreatedBy <= 0 {
 		return nil, ErrInviteCodeInvalid
 	}
-	row, err := scanInviteCode(r.pool.QueryRow(ctx, `INSERT INTO invite_codes (code,label,max_uses,created_by) VALUES ($1,$2,$3,$4) ON CONFLICT (code) DO NOTHING RETURNING `+inviteCodeColumns, input.Code, input.Label, input.MaxUses, input.CreatedBy))
+	row, err := scanInviteCode(r.pool.QueryRow(ctx, `INSERT INTO invite_codes (code,label,note,access_group_id,max_uses,created_by) VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (code) DO NOTHING RETURNING `+inviteCodeColumns, input.Code, input.Label, input.Note, input.AccessGroupID, input.MaxUses, input.CreatedBy))
 	if !errors.Is(err, ErrInviteCodeNotFound) {
 		return row, err
 	}
@@ -23,7 +33,7 @@ func (r *InviteCodeRepository) CreateNamed(ctx context.Context, input models.Cre
 	if err != nil {
 		return nil, err
 	}
-	if row.CreatedBy != input.CreatedBy || row.Label != input.Label || row.MaxUses != input.MaxUses {
+	if row.CreatedBy != input.CreatedBy || row.Label != input.Label || row.Note != input.Note || !equalInt64Ptr(row.AccessGroupID, input.AccessGroupID) || row.MaxUses != input.MaxUses {
 		return nil, ErrInviteCodeConflict
 	}
 	return row, nil

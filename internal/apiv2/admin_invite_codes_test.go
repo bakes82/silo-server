@@ -49,17 +49,21 @@ func TestAdminInviteCodeLifecycle(t *testing.T) {
 	deps.AdminInviteCodes = f
 	h := NewHandler(deps)
 	path := Prefix + "/admin/invite-codes"
-	created := do(t, h, "POST", path, `{"code":"SYNTHETIC","label":"Fixture","max_uses":10}`, actingRequestAdmin)
+	created := do(t, h, "POST", path, `{"code":"SYNTHETIC","label":"Fixture","note":"Kids signup","access_group_id":"6","max_uses":10}`, actingRequestAdmin)
 	var row AdminInviteCode
 	if err := json.Unmarshal(created.Body.Bytes(), &row); err != nil {
 		t.Fatal(err)
 	}
-	if created.Code != 201 || row.ID != "7" || row.CreatedBy != "2" || f.create.CreatedBy != 2 {
+	if created.Code != 201 || row.ID != "7" || row.CreatedBy != "2" || f.create.CreatedBy != 2 || f.create.Note != "Kids signup" || f.create.AccessGroupID == nil || *f.create.AccessGroupID != 6 {
 		t.Fatal(created.Code, created.Body.String(), f.create)
 	}
-	updated := do(t, h, "PUT", path+"/7", `{"enabled":false,"max_uses":12}`, actingRequestAdmin)
-	if updated.Code != 204 || f.update.Enabled == nil || *f.update.Enabled || f.update.MaxUses == nil || *f.update.MaxUses != 12 {
+	updated := do(t, h, "PUT", path+"/7", `{"enabled":false,"max_uses":12,"note":"Updated note","access_group_id":"3"}`, actingRequestAdmin)
+	if updated.Code != 204 || f.update.Enabled == nil || *f.update.Enabled || f.update.MaxUses == nil || *f.update.MaxUses != 12 || f.update.Note == nil || *f.update.Note != "Updated note" || f.update.AccessGroupID == nil || *f.update.AccessGroupID != 3 {
 		t.Fatal(updated.Code, updated.Body.String())
+	}
+	cleared := do(t, h, "PUT", path+"/7", `{"access_group_id":null}`, actingRequestAdmin)
+	if cleared.Code != 204 || !f.update.ClearAccessGroup {
+		t.Fatal(cleared.Code, cleared.Body.String())
 	}
 	topped := do(t, h, "POST", path+"/7/top-up", `{"additional_uses":3}`, actingRequestAdmin)
 	if topped.Code != 200 || f.additional != 3 {

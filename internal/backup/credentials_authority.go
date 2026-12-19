@@ -541,7 +541,11 @@ type inviteeGrant struct {
 func grantOf(table string, row map[string]any) (inviteeGrant, bool) {
 	switch table {
 	case "invite_codes":
-		return inviteeGrant{role: models.RoleUser}, true
+		g := inviteeGrant{role: models.RoleUser}
+		if id, ok := row["access_group_id"].(float64); ok {
+			g.groupID = new(int64(id))
+		}
+		return g, true
 	case "plugin_auth_bindings":
 		// An account a provider creates is a user in the default group
 		// (auth.AccountResolver); one the provider makes an admin is the
