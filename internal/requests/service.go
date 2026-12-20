@@ -584,7 +584,7 @@ func eligibleRouterConnection(in Integration, mediaType MediaType) bool {
 
 func (s *Service) Search(ctx context.Context, viewer Viewer, query string, mediaType MediaType, page int) (*MediaPage, error) {
 	if s == nil || s.store == nil || s.tmdb == nil {
-		return nil, fmt.Errorf("request service is not configured")
+		return nil, errors.New("request service is not configured")
 	}
 	if err := s.ensureDiscoveryAllowed(ctx, viewer); err != nil {
 		return nil, err
@@ -609,7 +609,7 @@ func (s *Service) Search(ctx context.Context, viewer Viewer, query string, media
 // their own per-item state so the detail page can render them as request cards.
 func (s *Service) GetDetail(ctx context.Context, viewer Viewer, mediaType MediaType, tmdbID int) (*MediaDetail, error) {
 	if s == nil || s.store == nil || s.tmdb == nil {
-		return nil, fmt.Errorf("request service is not configured")
+		return nil, errors.New("request service is not configured")
 	}
 	ctx = withPolicyCache(ctx)
 	if err := s.ensureDiscoveryAllowed(ctx, viewer); err != nil {
@@ -775,7 +775,7 @@ func (s *Service) GetAdminMediaDetail(ctx context.Context, viewer Viewer, mediaT
 		return nil, ErrForbidden
 	}
 	if s == nil || s.tmdb == nil {
-		return nil, fmt.Errorf("request service is not configured")
+		return nil, errors.New("request service is not configured")
 	}
 	mediaType, err := normalizeMediaType(mediaType)
 	if err != nil {
@@ -836,7 +836,7 @@ func (s *Service) CreateRequest(ctx context.Context, viewer Viewer, input Create
 		return nil, err
 	}
 	if s == nil || s.store == nil {
-		return nil, fmt.Errorf("request service is not configured")
+		return nil, errors.New("request service is not configured")
 	}
 	if err := s.ensureRequestsEnabled(ctx); err != nil {
 		return nil, err
@@ -1332,7 +1332,7 @@ func (s *Service) Retry(ctx context.Context, viewer Viewer, id string) (*Request
 
 func (s *Service) ReconcileRequests(ctx context.Context, limit int) (ReconcileResult, error) {
 	if s == nil || s.store == nil {
-		return ReconcileResult{}, fmt.Errorf("request service is not configured")
+		return ReconcileResult{}, errors.New("request service is not configured")
 	}
 	if limit <= 0 || limit > 500 {
 		limit = 100

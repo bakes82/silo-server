@@ -265,7 +265,7 @@ func (s *GroupStore) Create(ctx context.Context, input CreateGroupInput) (*Group
 		return nil, fmt.Errorf("access group name is required")
 	}
 	if input.StreamPriority < 0 {
-		return nil, fmt.Errorf("stream priority must be non-negative")
+		return nil, errors.New("stream priority must be non-negative")
 	}
 	evictionPolicy, ok := NormalizeGroupEvictionPolicy(input.GroupEvictionPolicy)
 	if !ok {
@@ -467,7 +467,7 @@ func (s *GroupStore) UpdateConditional(ctx context.Context, id int64, input Upda
 	}
 	if input.StreamPriority != nil {
 		if *input.StreamPriority < 0 {
-			return nil, fmt.Errorf("stream priority must be non-negative")
+			return nil, errors.New("stream priority must be non-negative")
 		}
 		sets = append(sets, fmt.Sprintf("stream_priority = $%d", arg))
 		args = append(args, *input.StreamPriority)

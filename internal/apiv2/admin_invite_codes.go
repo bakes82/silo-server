@@ -195,7 +195,7 @@ func registerAdminInviteCodes(reg *Registry) {
 		return &AdminInviteCodeListOutput{Body: Paginated(items, next)}, nil
 	})
 	Register(reg, op("POST", "", "createAdminInviteCode", RetrySafetyUniqueConstraint), func(ctx context.Context, in *AdminInviteCodeCreateInput) (*AdminInviteCodeOutput, error) {
-		if p := rejectNonNullableNulls(in.RawBody, map[string]bool{"access_group_id": true}); p != nil {
+		if p := rejectNonNullableNulls(in.RawBody, map[string]bool{accountAccessGroupIDField: true}); p != nil {
 			return nil, p
 		}
 		if reg.deps.AdminInviteCodes == nil {
@@ -219,7 +219,7 @@ func registerAdminInviteCodes(reg *Registry) {
 		return &AdminInviteCodeOutput{Body: inviteCodeOf(row)}, nil
 	})
 	Register(reg, op("PUT", "/{id}", "updateAdminInviteCode", RetrySafetyNaturalIdempotent), func(ctx context.Context, in *AdminInviteCodeUpdateInput) (*struct{}, error) {
-		if p := rejectNonNullableNulls(in.RawBody, map[string]bool{"access_group_id": true}); p != nil {
+		if p := rejectNonNullableNulls(in.RawBody, map[string]bool{accountAccessGroupIDField: true}); p != nil {
 			return nil, p
 		}
 		if reg.deps.AdminInviteCodes == nil {
@@ -233,7 +233,7 @@ func registerAdminInviteCodes(reg *Registry) {
 		if p != nil {
 			return nil, p
 		}
-		clearGroup := rawJSONFieldIsNull(in.RawBody, "access_group_id")
+		clearGroup := rawJSONFieldIsNull(in.RawBody, accountAccessGroupIDField)
 		if err := reg.deps.AdminInviteCodes.Update(ctx, id, models.UpdateInviteCodeInput{
 			Label:            in.Body.Label,
 			Note:             in.Body.Note,

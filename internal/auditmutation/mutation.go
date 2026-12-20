@@ -128,10 +128,8 @@ func RecordMutations(ctx context.Context, tx pgx.Tx, action, targetType string, 
 		NodeID: lc.NodeID, Method: r.Method, Path: path, PathPattern: pattern, StatusCode: status,
 		UserAgent: BoundUserAgent(r.UserAgent()), DurationMs: int(time.Since(lc.Started).Milliseconds()),
 		Action: action, TargetType: targetType, Changes: recordedChanges}
-	raw, err := json.Marshal(recordedChanges)
-	if err != nil {
-		return nil, err
-	}
+	// Change contains only strings and string pointers, so encoding cannot fail.
+	raw, _ := json.Marshal(recordedChanges)
 	rows, err := tx.Query(ctx, `INSERT INTO activity_log(timestamp,client_ip,user_id,impersonator_user_id,session_id,request_id,node_id,method,path,path_pattern,status_code,user_agent,duration_ms,action,target_type,target_id,changes)
  SELECT $1,$2::inet,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,target_id,$16 FROM unnest($17::text[]) AS target(target_id) RETURNING id,target_id`,
 		entry.Timestamp, entry.ClientIP, entry.UserID, entry.ImpersonatorUserID, entry.SessionID, entry.RequestID,

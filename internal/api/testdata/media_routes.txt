@@ -474,6 +474,7 @@ GET /api/v2/admin/request-users/{user_id}/usage	non-media
 GET /api/v2/admin/requests	non-media
 GET /api/v2/admin/requests/capabilities	non-media
 GET /api/v2/admin/requests/counts	non-media
+GET /api/v2/admin/requests/media-detail/{media_type}/{tmdb_id}	non-media
 POST /api/v2/admin/requests/{id}/approve	non-media
 POST /api/v2/admin/requests/{id}/cancel	non-media
 POST /api/v2/admin/requests/{id}/decline	non-media
@@ -1724,6 +1725,7 @@ GET /api/v2/admin/request-users/{user_id}/usage	non-media
 GET /api/v2/admin/requests	non-media
 GET /api/v2/admin/requests/capabilities	non-media
 GET /api/v2/admin/requests/counts	non-media
+GET /api/v2/admin/requests/media-detail/{media_type}/{tmdb_id}	non-media
 POST /api/v2/admin/requests/{id}/approve	non-media
 POST /api/v2/admin/requests/{id}/cancel	non-media
 POST /api/v2/admin/requests/{id}/decline	non-media

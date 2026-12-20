@@ -3,8 +3,8 @@ package access
 import (
 	"context"
 	"errors"
-	"fmt"
 	"os"
+	"strconv"
 	"testing"
 	"time"
 
@@ -31,7 +31,7 @@ func TestGroupDeleteDisablesReferencingInviteCodesDB(t *testing.T) {
 	pool := testAccessDB(t)
 	ctx := t.Context()
 	store := NewGroupStore(pool)
-	suffix := fmt.Sprintf("%d", time.Now().UnixNano())
+	suffix := strconv.FormatInt(time.Now().UnixNano(), 10)
 
 	var creatorID int
 	if err := pool.QueryRow(ctx, `INSERT INTO users (username, email, password_hash, role, enabled)
@@ -89,7 +89,7 @@ func TestGroupStoreRequireChildGroupEnforcedUnderLockDB(t *testing.T) {
 	pool := testAccessDB(t)
 	ctx := t.Context()
 	store := NewGroupStore(pool)
-	suffix := fmt.Sprintf("%d", time.Now().UnixNano())
+	suffix := strconv.FormatInt(time.Now().UnixNano(), 10)
 
 	parent, err := store.Create(ctx, CreateGroupInput{Name: "parent-guard-" + suffix, MaxStreams: 4, MaxProfiles: 5})
 	if err != nil {
