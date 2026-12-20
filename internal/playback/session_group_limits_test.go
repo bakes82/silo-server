@@ -210,3 +210,28 @@ func TestSessionManagerGroupStreamAndTranscodePools(t *testing.T) {
 		}
 	})
 }
+
+func TestGroupPoolCountsCurrentAccountMembership(t *testing.T) {
+	mgr := NewSessionManager(0, 0)
+	firstGroup := int64(10)
+	mgr.SetLimitProvider(func(_ context.Context, user int) (SessionLimits, error) {
+		group := int64(20)
+		if user == 3 {
+			group = 10
+		}
+		if user == 1 {
+			group = firstGroup
+		}
+		return SessionLimits{AccessGroupID: group, GroupMaxStreams: 1}, nil
+	})
+	if _, err := mgr.StartSession(1, "p1", 1, PlayDirect, false); err != nil {
+		t.Fatal(err)
+	}
+	firstGroup = 20
+	if _, err := mgr.StartSession(2, "p2", 2, PlayDirect, false); !errors.Is(err, ErrGroupTooManyStreams) {
+		t.Fatalf("admission after membership changed: %v, want ErrGroupTooManyStreams", err)
+	}
+	if _, err := mgr.StartSession(3, "p3", 3, PlayDirect, false); err != nil {
+		t.Fatalf("old group should have its slot back: %v", err)
+	}
+}

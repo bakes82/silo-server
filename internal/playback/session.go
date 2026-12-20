@@ -407,6 +407,8 @@ func ClientInfoFromContext(ctx context.Context) ClientInfo {
 
 // SessionManager tracks active playback sessions and enforces stream limits.
 type SessionManager struct {
+	groupRefreshMu       sync.Mutex
+	groupProvider        SessionGroupProvider
 	sessions             map[string]*Session
 	mu                   sync.RWMutex
 	maxStreams           int
@@ -679,6 +681,9 @@ func (m *SessionManager) StartSessionWithFilesContext(
 	if ctx == nil {
 		ctx = context.Background()
 	}
+	if err := m.refreshSessionGroups(ctx); err != nil {
+		return nil, err
+	}
 	limits, err := m.limitsForUser(ctx, userID)
 	if err != nil {
 		return nil, err
@@ -884,6 +889,9 @@ func (m *SessionManager) RegisterReconstructedWithLimits(ctx context.Context, s 
 	if ctx == nil {
 		ctx = context.Background()
 	}
+	if err := m.refreshSessionGroups(ctx); err != nil {
+		return nil, err
+	}
 	limits, err := m.limitsForUser(ctx, s.UserID)
 	if err != nil {
 		return nil, err
@@ -1041,6 +1049,9 @@ func (m *SessionManager) CheckTranscodingAllowed(ctx context.Context, userID int
 func (m *SessionManager) CheckReplacementAllowed(ctx context.Context, sessionID string, method PlayMethod, transcodeAudio bool) error {
 	if ctx == nil {
 		ctx = context.Background()
+	}
+	if err := m.refreshSessionGroups(ctx); err != nil {
+		return err
 	}
 	// Bounded CAS: persistent count churn means the user is actively starting
 	// and stopping sessions; failing closed after a few rounds beats spinning

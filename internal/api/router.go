@@ -885,6 +885,19 @@ func newChiRouter(deps Dependencies) chi.Router {
 		}
 	}
 	if deps.SessionMgr != nil && userRepo != nil {
+		if accessGroupStore != nil {
+			deps.SessionMgr.SetGroupProvider(func(ctx context.Context, ids []int) (map[int]playback.SessionGroup, error) {
+				memberships, err := accessGroupStore.Memberships(ctx, ids)
+				if err != nil {
+					return nil, err
+				}
+				groups := make(map[int]playback.SessionGroup, len(memberships))
+				for id, group := range memberships {
+					groups[id] = playback.SessionGroup{AccessGroupID: group.AccessGroupID}
+				}
+				return groups, nil
+			})
+		}
 		deps.SessionMgr.SetLimitProvider(func(ctx context.Context, userID int) (playback.SessionLimits, error) {
 			if effective, ok := access.GetResolvedUserPolicy(ctx, userID); ok {
 				return playback.SessionLimits{
