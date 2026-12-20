@@ -86,6 +86,7 @@ func isGroupPoolReasonCode(code string) bool {
 }
 
 type poolConstraint struct {
+	needed            int
 	groupID           int64
 	requiresTranscode bool
 	policy            string
@@ -102,18 +103,18 @@ func (m *SessionManager) saturatedPoolConstraintsLocked(
 	checkStreamPools bool,
 ) []poolConstraint {
 	var out []poolConstraint
-	if checkStreamPools && limits.AccessGroupID > 0 && limits.GroupMaxStreams > 0 &&
-		m.groupActiveCountExcludingLocked(limits.AccessGroupID, excludeSessionID) >= limits.GroupMaxStreams {
+	if count := m.groupActiveCountExcludingLocked(limits.AccessGroupID, excludeSessionID); checkStreamPools && limits.AccessGroupID > 0 && limits.GroupMaxStreams > 0 && count >= limits.GroupMaxStreams {
 		out = append(out, poolConstraint{
+			needed:      count - limits.GroupMaxStreams + 1,
 			groupID:     limits.AccessGroupID,
 			policy:      limits.GroupEvictionPolicy,
 			pausedFirst: limits.GroupEvictPausedFirst,
 			denyErr:     ErrGroupTooManyStreams,
 		})
 	}
-	if method == PlayTranscode && limits.AccessGroupID > 0 && limits.GroupMaxTranscodes > 0 &&
-		m.groupTranscodeCountExcludingLocked(limits.AccessGroupID, excludeSessionID) >= limits.GroupMaxTranscodes {
+	if count := m.groupTranscodeCountExcludingLocked(limits.AccessGroupID, excludeSessionID); method == PlayTranscode && limits.AccessGroupID > 0 && limits.GroupMaxTranscodes > 0 && count >= limits.GroupMaxTranscodes {
 		out = append(out, poolConstraint{
+			needed:            count - limits.GroupMaxTranscodes + 1,
 			groupID:           limits.AccessGroupID,
 			requiresTranscode: true,
 			policy:            limits.GroupEvictionPolicy,
@@ -121,18 +122,18 @@ func (m *SessionManager) saturatedPoolConstraintsLocked(
 			denyErr:           ErrGroupTooManyTranscodes,
 		})
 	}
-	if checkStreamPools && limits.ParentAccessGroupID > 0 && limits.ParentGroupMaxStreams > 0 &&
-		m.groupActiveCountExcludingLocked(limits.ParentAccessGroupID, excludeSessionID) >= limits.ParentGroupMaxStreams {
+	if count := m.groupActiveCountExcludingLocked(limits.ParentAccessGroupID, excludeSessionID); checkStreamPools && limits.ParentAccessGroupID > 0 && limits.ParentGroupMaxStreams > 0 && count >= limits.ParentGroupMaxStreams {
 		out = append(out, poolConstraint{
+			needed:      count - limits.ParentGroupMaxStreams + 1,
 			groupID:     limits.ParentAccessGroupID,
 			policy:      limits.ParentGroupEvictionPolicy,
 			pausedFirst: limits.ParentGroupEvictPausedFirst,
 			denyErr:     ErrGroupTooManyStreams,
 		})
 	}
-	if method == PlayTranscode && limits.ParentAccessGroupID > 0 && limits.ParentGroupMaxTranscodes > 0 &&
-		m.groupTranscodeCountExcludingLocked(limits.ParentAccessGroupID, excludeSessionID) >= limits.ParentGroupMaxTranscodes {
+	if count := m.groupTranscodeCountExcludingLocked(limits.ParentAccessGroupID, excludeSessionID); method == PlayTranscode && limits.ParentAccessGroupID > 0 && limits.ParentGroupMaxTranscodes > 0 && count >= limits.ParentGroupMaxTranscodes {
 		out = append(out, poolConstraint{
+			needed:            count - limits.ParentGroupMaxTranscodes + 1,
 			groupID:           limits.ParentAccessGroupID,
 			requiresTranscode: true,
 			policy:            limits.ParentGroupEvictionPolicy,
@@ -160,7 +161,7 @@ func (m *SessionManager) sessionSatisfiesConstraintLocked(s *Session, c poolCons
 	return m.countsTowardLimitsLocked(s, now, PausedStreamSlotGrace)
 }
 
-// planPreemptionLocked computes the minimal set of lower-priority live sessions
+// planPreemptionLocked computes a set of lower-priority live sessions
 // to evict so every saturated shared pool has room for the incoming stream.
 // Returns (nil, true, nil) when no pool is saturated, or (nil, false, err) when
 // preemption is disabled or no eligible victims exist (evicting nobody).
@@ -181,98 +182,57 @@ func (m *SessionManager) planPreemptionLocked(
 		}
 	}
 
-	// Fast path: prefer a single session that satisfies ALL saturated pools at
-	// once (so one user with 3 streams loses at most 1 stream, and a transcode
-	// frees both a stream slot and a transcode slot simultaneously).
-	var joint []*Session
-	for _, s := range m.sessions {
-		allMatch := true
-		for _, c := range constraints {
-			if !m.sessionSatisfiesConstraintLocked(s, c, limits.StreamPriority, excludeSessionID, now) {
-				allMatch = false
+	// Keep stream and transcode constraints separate: a paused transcode may
+	// have released its stream slot while still occupying its transcode slot.
+	// Prefer victims that free the most still-needed slots, then apply the
+	// configured priority and tie-breakers. Account for every excess slot when
+	// a pool has been tightened below its current occupancy.
+	var chosen []*Session
+	chosenIDs := make(map[string]bool)
+	for {
+		primary := -1
+		for i, c := range constraints {
+			if c.needed > 0 {
+				primary = i
 				break
 			}
 		}
-		if allMatch {
-			joint = append(joint, s)
-		}
-	}
-	if len(joint) > 0 {
-		primary := constraints[0]
-		sortEvictionCandidates(joint, primary.policy, primary.pausedFirst, now)
-		return []*Session{joint[0]}, true, nil
-	}
-
-	// Rare nested fallback: e.g., child stream pool is full of direct plays while
-	// parent transcode pool is full of transcodes in a sibling sub-group. Pick
-	// one best victim per distinct groupID (requiring transcode if any saturated
-	// constraint on that groupID requires a transcode).
-	type groupNeed struct {
-		groupID           int64
-		requiresTranscode bool
-		policy            string
-		pausedFirst       bool
-		denyErr           error
-	}
-	byGroup := map[int64]*groupNeed{}
-	var order []int64
-	for _, c := range constraints {
-		need, ok := byGroup[c.groupID]
-		if !ok {
-			byGroup[c.groupID] = &groupNeed{
-				groupID:           c.groupID,
-				requiresTranscode: c.requiresTranscode,
-				policy:            c.policy,
-				pausedFirst:       c.pausedFirst,
-				denyErr:           c.denyErr,
-			}
-			order = append(order, c.groupID)
-			continue
-		}
-		if c.requiresTranscode {
-			need.requiresTranscode = true
-		}
-	}
-
-	chosen := make([]*Session, 0, len(order))
-	chosenIDs := make(map[string]struct{}, len(order))
-	for _, gid := range order {
-		need := byGroup[gid]
-		c := poolConstraint{
-			groupID:           need.groupID,
-			requiresTranscode: need.requiresTranscode,
-			policy:            need.policy,
-			pausedFirst:       need.pausedFirst,
-			denyErr:           need.denyErr,
-		}
-		// Check if an already-chosen victim (e.g., from child group) already satisfies parent.
-		alreadyCovered := false
-		for _, v := range chosen {
-			if m.sessionSatisfiesConstraintLocked(v, c, limits.StreamPriority, excludeSessionID, now) {
-				alreadyCovered = true
-				break
-			}
-		}
-		if alreadyCovered {
-			continue
+		if primary < 0 {
+			return chosen, true, nil
 		}
 		var candidates []*Session
+		bestCoverage := 0
 		for _, s := range m.sessions {
-			if _, used := chosenIDs[s.ID]; used {
+			if chosenIDs[s.ID] || !m.sessionSatisfiesConstraintLocked(s, constraints[primary], limits.StreamPriority, excludeSessionID, now) {
 				continue
 			}
-			if m.sessionSatisfiesConstraintLocked(s, c, limits.StreamPriority, excludeSessionID, now) {
+			coverage := 0
+			for _, c := range constraints {
+				if c.needed > 0 && m.sessionSatisfiesConstraintLocked(s, c, limits.StreamPriority, excludeSessionID, now) {
+					coverage++
+				}
+			}
+			if coverage > bestCoverage {
+				candidates = nil
+				bestCoverage = coverage
+			}
+			if coverage == bestCoverage {
 				candidates = append(candidates, s)
 			}
 		}
 		if len(candidates) == 0 {
-			return nil, false, need.denyErr
+			return nil, false, constraints[primary].denyErr
 		}
-		sortEvictionCandidates(candidates, need.policy, need.pausedFirst, now)
-		chosen = append(chosen, candidates[0])
-		chosenIDs[candidates[0].ID] = struct{}{}
+		sortEvictionCandidates(candidates, constraints[primary].policy, constraints[primary].pausedFirst, now)
+		victim := candidates[0]
+		chosen = append(chosen, victim)
+		chosenIDs[victim.ID] = true
+		for i, c := range constraints {
+			if c.needed > 0 && m.sessionSatisfiesConstraintLocked(victim, c, limits.StreamPriority, excludeSessionID, now) {
+				constraints[i].needed--
+			}
+		}
 	}
-	return chosen, true, nil
 }
 
 func sessionDurationSeconds(s *Session) float64 {
@@ -357,6 +317,44 @@ func sortEvictionCandidates(candidates []*Session, policy string, pausedFirst bo
 	})
 }
 
+// Policy evaluation runs outside the session lock. Capture the authority and
+// slot contribution used by that evaluation so a concurrent refresh cannot
+// turn an eligible victim into a higher-priority or differently charged one.
+type preemptionVictimState struct {
+	session           *Session
+	group             SessionGroup
+	stream, transcode bool
+}
+
+func (m *SessionManager) preemptionVictimStateLocked(s *Session, now time.Time) preemptionVictimState {
+	return preemptionVictimState{
+		session:   s,
+		group:     SessionGroup{AccessGroupID: s.AccessGroupID, ParentAccessGroupID: s.ParentAccessGroupID, StreamPriority: s.StreamPriority},
+		stream:    m.countsTowardLimitsLocked(s, now, PausedStreamSlotGrace),
+		transcode: sessionCountsAsTranscode(s) && m.countsTowardLimitsLocked(s, now, noPausedSlotCap),
+	}
+}
+
+func (m *SessionManager) snapshotPreemptionVictimsLocked(victims []*Session) []preemptionVictimState {
+	now := time.Now()
+	states := make([]preemptionVictimState, 0, len(victims))
+	for _, s := range victims {
+		states = append(states, m.preemptionVictimStateLocked(s, now))
+	}
+	return states
+}
+
+func (m *SessionManager) preemptionVictimsUnchangedLocked(states []preemptionVictimState) bool {
+	now := time.Now()
+	for _, state := range states {
+		s := m.sessions[state.session.ID]
+		if s == nil || m.preemptionVictimStateLocked(s, now) != state {
+			return false
+		}
+	}
+	return true
+}
+
 func (m *SessionManager) evictSessionsLocked(victims []*Session) []*Session {
 	if len(victims) == 0 {
 		return nil
@@ -391,19 +389,21 @@ func (m *SessionManager) fireEvictionHook(ctx context.Context, evicted []*Sessio
 	}
 }
 
-func adjustedCountsAfterVictims(
+func (m *SessionManager) adjustedCountsAfterVictims(
 	userID int,
 	limits SessionLimits,
 	victims []*Session,
 	activeStreams, activeTranscodes, groupStreams, groupTranscodes, parentStreams, parentTranscodes int,
 ) (int, int, int, int, int, int) {
+	now := time.Now()
 	for _, v := range victims {
 		if v == nil {
 			continue
 		}
-		isTC := sessionCountsAsTranscode(v)
+		isStream := m.countsTowardLimitsLocked(v, now, PausedStreamSlotGrace)
+		isTC := sessionCountsAsTranscode(v) && m.countsTowardLimitsLocked(v, now, noPausedSlotCap)
 		if v.UserID == userID {
-			if activeStreams > 0 {
+			if isStream && activeStreams > 0 {
 				activeStreams--
 			}
 			if isTC && activeTranscodes > 0 {
@@ -411,7 +411,7 @@ func adjustedCountsAfterVictims(
 			}
 		}
 		if limits.AccessGroupID > 0 && sessionBelongsToGroup(v, limits.AccessGroupID) {
-			if groupStreams > 0 {
+			if isStream && groupStreams > 0 {
 				groupStreams--
 			}
 			if isTC && groupTranscodes > 0 {
@@ -419,7 +419,7 @@ func adjustedCountsAfterVictims(
 			}
 		}
 		if limits.ParentAccessGroupID > 0 && sessionBelongsToGroup(v, limits.ParentAccessGroupID) {
-			if parentStreams > 0 {
+			if isStream && parentStreams > 0 {
 				parentStreams--
 			}
 			if isTC && parentTranscodes > 0 {

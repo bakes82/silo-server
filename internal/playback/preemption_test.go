@@ -3,7 +3,6 @@ package playback
 import (
 	"context"
 	"errors"
-	"sync"
 	"testing"
 	"time"
 )
@@ -71,14 +70,11 @@ func TestPriorityPreemptionSingleVictimAndTieBreakers(t *testing.T) {
 				}, nil
 			})
 
-			var mu sync.Mutex
 			var evictedIDs []string
 			var evictedReason string
 			mgr.SetEvictionHook(func(_ context.Context, evicted *Session, reason string) {
-				mu.Lock()
 				evictedIDs = append(evictedIDs, evicted.ID)
 				evictedReason = reason
-				mu.Unlock()
 			})
 
 			// User 1 (priority 100) starts 3 streams in order with distinct remaining durations.
@@ -104,7 +100,7 @@ func TestPriorityPreemptionSingleVictimAndTieBreakers(t *testing.T) {
 				mgr.sessions[s.ID].StartedAt = base.Add(time.Duration(i) * time.Minute)
 				mgr.mu.Unlock()
 				ch, cancel := mgr.WatchTransportStop(s.ID)
-				defer cancel()
+				t.Cleanup(cancel)
 				stopChans[i] = ch
 				sessions[i] = s
 			}
@@ -118,10 +114,8 @@ func TestPriorityPreemptionSingleVictimAndTieBreakers(t *testing.T) {
 				t.Fatalf("vipSession.StreamPriority = %d, want 110", vipSession.StreamPriority)
 			}
 
-			mu.Lock()
 			gotEvicted := append([]string(nil), evictedIDs...)
 			gotReason := evictedReason
-			mu.Unlock()
 
 			wantID := sessions[tc.wantEvictedIdx].ID
 			if len(gotEvicted) != 1 || gotEvicted[0] != wantID {
@@ -150,140 +144,266 @@ func TestPriorityPreemptionSingleVictimAndTieBreakers(t *testing.T) {
 	}
 }
 
-func TestPriorityPreemptionGuardsAndTranscodeTargeting(t *testing.T) {
-	t.Run("equal or lower priority never evicts", func(t *testing.T) {
-		mgr := NewSessionManager(0, 0)
-		mgr.SetLimitProvider(func(_ context.Context, userID int) (SessionLimits, error) {
-			prio := 100
-			if userID == 3 {
-				prio = 50
-			}
-			return SessionLimits{
-				AccessGroupID:       10,
-				GroupMaxStreams:     1,
-				StreamPriority:      prio,
-				GroupEvictionPolicy: EvictionPolicyLongestRemaining,
-			}, nil
-		})
-		s1, err := mgr.StartSessionWithFilesContext(context.Background(), 1, "p1", 1, 1, PlayDirect, false)
-		if err != nil {
-			t.Fatal(err)
+func TestPriorityPreemptionNeverEvictsEqualOrHigherPriority(t *testing.T) {
+	mgr := NewSessionManager(0, 0)
+	mgr.SetLimitProvider(func(_ context.Context, userID int) (SessionLimits, error) {
+		prio := 100
+		if userID == 3 {
+			prio = 50
 		}
-		if _, err := mgr.StartSessionWithFilesContext(context.Background(), 2, "p2", 1, 1, PlayDirect, false); !errors.Is(err, ErrGroupTooManyStreams) {
-			t.Fatalf("equal priority = %v, want ErrGroupTooManyStreams", err)
-		}
-		if _, err := mgr.StartSessionWithFilesContext(context.Background(), 3, "p3", 1, 1, PlayDirect, false); !errors.Is(err, ErrGroupTooManyStreams) {
-			t.Fatalf("lower priority = %v, want ErrGroupTooManyStreams", err)
-		}
-		if _, err := mgr.GetSession(s1.ID); err != nil {
-			t.Fatalf("existing session was wrongly evicted: %v", err)
-		}
+		return SessionLimits{
+			AccessGroupID:       10,
+			GroupMaxStreams:     1,
+			StreamPriority:      prio,
+			GroupEvictionPolicy: EvictionPolicyLongestRemaining,
+		}, nil
 	})
+	s1, err := mgr.StartSessionWithFilesContext(context.Background(), 1, "p1", 1, 1, PlayDirect, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := mgr.StartSessionWithFilesContext(context.Background(), 2, "p2", 1, 1, PlayDirect, false); !errors.Is(err, ErrGroupTooManyStreams) {
+		t.Fatalf("equal priority = %v, want ErrGroupTooManyStreams", err)
+	}
+	if _, err := mgr.StartSessionWithFilesContext(context.Background(), 3, "p3", 1, 1, PlayDirect, false); !errors.Is(err, ErrGroupTooManyStreams) {
+		t.Fatalf("lower priority = %v, want ErrGroupTooManyStreams", err)
+	}
+	if _, err := mgr.GetSession(s1.ID); err != nil {
+		t.Fatalf("existing session was wrongly evicted: %v", err)
+	}
+}
 
-	t.Run("transcode pool only evicts transcode sessions", func(t *testing.T) {
-		mgr := NewSessionManager(0, 0)
-		priorities := map[int]int{1: 50, 2: 100, 3: 110}
-		mgr.SetLimitProvider(func(_ context.Context, userID int) (SessionLimits, error) {
-			return SessionLimits{
-				AccessGroupID:       10,
-				GroupMaxStreams:     5,
-				GroupMaxTranscodes:  1,
-				StreamPriority:      priorities[userID],
-				GroupEvictionPolicy: EvictionPolicyOldestStarted,
-			}, nil
-		})
-		// User 1 (prio 50) plays Direct; User 2 (prio 100) plays Transcode.
-		directLow, err := mgr.StartSessionWithFilesContext(context.Background(), 1, "p1", 1, 1, PlayDirect, false)
-		if err != nil {
-			t.Fatal(err)
-		}
-		transcodeMid, err := mgr.StartSessionWithFilesContext(context.Background(), 2, "p2", 2, 2, PlayTranscode, false)
-		if err != nil {
-			t.Fatal(err)
-		}
-		// User 3 (prio 110) starts Transcode: MUST evict User 2's transcode, NOT User 1's lower-priority direct play.
-		if _, err := mgr.StartSessionWithFilesContext(context.Background(), 3, "p3", 3, 3, PlayTranscode, false); err != nil {
-			t.Fatalf("VIP transcode failed: %v", err)
-		}
-		if _, err := mgr.GetSession(directLow.ID); err != nil {
-			t.Fatalf("direct play stream should NOT have been evicted: %v", err)
-		}
-		if _, err := mgr.GetSession(transcodeMid.ID); !errors.Is(err, ErrSessionNotFound) {
-			t.Fatalf("transcode stream should have been evicted, got %v", err)
-		}
+func TestPriorityPreemptionTargetsTranscodePool(t *testing.T) {
+	mgr := NewSessionManager(0, 0)
+	priorities := map[int]int{1: 50, 2: 100, 3: 110}
+	mgr.SetLimitProvider(func(_ context.Context, userID int) (SessionLimits, error) {
+		return SessionLimits{
+			AccessGroupID:       10,
+			GroupMaxStreams:     5,
+			GroupMaxTranscodes:  1,
+			StreamPriority:      priorities[userID],
+			GroupEvictionPolicy: EvictionPolicyOldestStarted,
+		}, nil
 	})
+	// User 1 (prio 50) plays Direct; User 2 (prio 100) plays Transcode.
+	directLow, err := mgr.StartSessionWithFilesContext(context.Background(), 1, "p1", 1, 1, PlayDirect, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	transcodeMid, err := mgr.StartSessionWithFilesContext(context.Background(), 2, "p2", 2, 2, PlayTranscode, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// User 3 (prio 110) starts Transcode: MUST evict User 2's transcode, NOT User 1's lower-priority direct play.
+	if _, err := mgr.StartSessionWithFilesContext(context.Background(), 3, "p3", 3, 3, PlayTranscode, false); err != nil {
+		t.Fatalf("VIP transcode failed: %v", err)
+	}
+	if _, err := mgr.GetSession(directLow.ID); err != nil {
+		t.Fatalf("direct play stream should NOT have been evicted: %v", err)
+	}
+	if _, err := mgr.GetSession(transcodeMid.ID); !errors.Is(err, ErrSessionNotFound) {
+		t.Fatalf("transcode stream should have been evicted, got %v", err)
+	}
+}
 
-	t.Run("per-account cap refuses without evicting anyone", func(t *testing.T) {
-		mgr := NewSessionManager(0, 0)
-		mgr.SetLimitProvider(func(_ context.Context, userID int) (SessionLimits, error) {
-			prio := 100
-			if userID == 2 {
-				prio = 150
-			}
-			return SessionLimits{
-				MaxStreams:          1,
-				AccessGroupID:       10,
-				GroupMaxStreams:     2,
-				StreamPriority:      prio,
-				GroupEvictionPolicy: EvictionPolicyLongestRemaining,
-			}, nil
-		})
-		s1, err := mgr.StartSessionWithFilesContext(context.Background(), 1, "p1", 1, 1, PlayDirect, false)
-		if err != nil {
-			t.Fatal(err)
+func TestPriorityPreemptionRespectsPerAccountCap(t *testing.T) {
+	mgr := NewSessionManager(0, 0)
+	mgr.SetLimitProvider(func(_ context.Context, userID int) (SessionLimits, error) {
+		prio := 100
+		if userID == 2 {
+			prio = 150
 		}
-		if _, err := mgr.StartSessionWithFilesContext(context.Background(), 2, "p2", 1, 1, PlayDirect, false); err != nil {
-			t.Fatal(err)
-		}
-		// User 2 is already at MaxStreams=1; trying a 2nd stream fails with ErrTooManyStreams and never kicks User 1.
-		if _, err := mgr.StartSessionWithFilesContext(context.Background(), 2, "p2", 2, 2, PlayDirect, false); !errors.Is(err, ErrTooManyStreams) {
-			t.Fatalf("want ErrTooManyStreams, got %v", err)
-		}
-		if _, err := mgr.GetSession(s1.ID); err != nil {
-			t.Fatalf("User 1 should not be evicted when User 2 hits own cap: %v", err)
-		}
+		return SessionLimits{
+			MaxStreams:          1,
+			AccessGroupID:       10,
+			GroupMaxStreams:     2,
+			StreamPriority:      prio,
+			GroupEvictionPolicy: EvictionPolicyLongestRemaining,
+		}, nil
 	})
+	s1, err := mgr.StartSessionWithFilesContext(context.Background(), 1, "p1", 1, 1, PlayDirect, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := mgr.StartSessionWithFilesContext(context.Background(), 2, "p2", 1, 1, PlayDirect, false); err != nil {
+		t.Fatal(err)
+	}
+	// User 2 is already at MaxStreams=1; trying a 2nd stream fails with ErrTooManyStreams and never kicks User 1.
+	if _, err := mgr.StartSessionWithFilesContext(context.Background(), 2, "p2", 2, 2, PlayDirect, false); !errors.Is(err, ErrTooManyStreams) {
+		t.Fatalf("want ErrTooManyStreams, got %v", err)
+	}
+	if _, err := mgr.GetSession(s1.ID); err != nil {
+		t.Fatalf("User 1 should not be evicted when User 2 hits own cap: %v", err)
+	}
+}
 
-	t.Run("atomic no-evict when parent pool has no lower-priority victim", func(t *testing.T) {
-		mgr := NewSessionManager(0, 0)
-		mgr.SetLimitProvider(func(_ context.Context, userID int) (SessionLimits, error) {
-			switch userID {
-			case 1: // Child 20, low priority 50
-				return SessionLimits{
-					AccessGroupID: 20, GroupMaxStreams: 1, GroupEvictionPolicy: EvictionPolicyOldestStarted,
-					ParentAccessGroupID: 10, ParentGroupMaxStreams: 2, ParentGroupEvictionPolicy: EvictionPolicyOldestStarted,
-					StreamPriority: 50,
-				}, nil
-			case 2: // Parent 10 directly, high priority 200
-				return SessionLimits{
-					AccessGroupID: 10, GroupMaxStreams: 2, GroupEvictionPolicy: EvictionPolicyOldestStarted,
-					StreamPriority: 200,
-				}, nil
-			default: // Incoming in Child 20, priority 100 — can evict User 1 (satisfies BOTH Child 20 and Parent 10!)
-				return SessionLimits{
-					AccessGroupID: 20, GroupMaxStreams: 1, GroupEvictionPolicy: EvictionPolicyNone,
-					ParentAccessGroupID: 10, ParentGroupMaxStreams: 2, ParentGroupEvictionPolicy: EvictionPolicyOldestStarted,
-					StreamPriority: 100,
-				}, nil
-			}
-		})
-		s1, err := mgr.StartSessionWithFilesContext(context.Background(), 1, "p1", 1, 1, PlayDirect, false)
-		if err != nil {
-			t.Fatal(err)
-		}
-		s2, err := mgr.StartSessionWithFilesContext(context.Background(), 2, "p2", 1, 1, PlayDirect, false)
-		if err != nil {
-			t.Fatal(err)
-		}
-		// Child eviction is disabled -> MUST NOT evict s1 or s2!
-		if _, err := mgr.StartSessionWithFilesContext(context.Background(), 3, "p3", 1, 1, PlayDirect, false); !errors.Is(err, ErrGroupTooManyStreams) {
-			t.Fatalf("want ErrGroupTooManyStreams when child eviction disabled, got %v", err)
-		}
-		if _, err := mgr.GetSession(s1.ID); err != nil {
-			t.Fatalf("s1 wrongly evicted: %v", err)
-		}
-		if _, err := mgr.GetSession(s2.ID); err != nil {
-			t.Fatalf("s2 wrongly evicted: %v", err)
+func TestPriorityPreemptionDoesNotEvictWithDisabledChildPolicy(t *testing.T) {
+	mgr := NewSessionManager(0, 0)
+	mgr.SetLimitProvider(func(_ context.Context, userID int) (SessionLimits, error) {
+		switch userID {
+		case 1: // Child 20, low priority 50
+			return SessionLimits{
+				AccessGroupID: 20, GroupMaxStreams: 1, GroupEvictionPolicy: EvictionPolicyOldestStarted,
+				ParentAccessGroupID: 10, ParentGroupMaxStreams: 2, ParentGroupEvictionPolicy: EvictionPolicyOldestStarted,
+				StreamPriority: 50,
+			}, nil
+		case 2: // Parent 10 directly, high priority 200
+			return SessionLimits{
+				AccessGroupID: 10, GroupMaxStreams: 2, GroupEvictionPolicy: EvictionPolicyOldestStarted,
+				StreamPriority: 200,
+			}, nil
+		default: // Incoming in Child 20, priority 100 — can evict User 1 (satisfies BOTH Child 20 and Parent 10!)
+			return SessionLimits{
+				AccessGroupID: 20, GroupMaxStreams: 1, GroupEvictionPolicy: EvictionPolicyNone,
+				ParentAccessGroupID: 10, ParentGroupMaxStreams: 2, ParentGroupEvictionPolicy: EvictionPolicyOldestStarted,
+				StreamPriority: 100,
+			}, nil
 		}
 	})
+	s1, err := mgr.StartSessionWithFilesContext(context.Background(), 1, "p1", 1, 1, PlayDirect, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s2, err := mgr.StartSessionWithFilesContext(context.Background(), 2, "p2", 1, 1, PlayDirect, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Child eviction is disabled -> MUST NOT evict s1 or s2!
+	if _, err := mgr.StartSessionWithFilesContext(context.Background(), 3, "p3", 1, 1, PlayDirect, false); !errors.Is(err, ErrGroupTooManyStreams) {
+		t.Fatalf("want ErrGroupTooManyStreams when child eviction disabled, got %v", err)
+	}
+	if _, err := mgr.GetSession(s1.ID); err != nil {
+		t.Fatalf("s1 wrongly evicted: %v", err)
+	}
+	if _, err := mgr.GetSession(s2.ID); err != nil {
+		t.Fatalf("s2 wrongly evicted: %v", err)
+	}
+}
+
+func TestPriorityPreemptionCountsPausedTranscodeSlots(t *testing.T) {
+	for _, withDecider := range []bool{false, true} {
+		name := "inline"
+		if withDecider {
+			name = "policy"
+		}
+		t.Run(name, func(t *testing.T) {
+			mgr := NewSessionManager(0, 0)
+			mgr.SetLimitProvider(func(_ context.Context, user int) (SessionLimits, error) {
+				priority := 1
+				if user == 3 {
+					priority = 2
+				}
+				return SessionLimits{AccessGroupID: 10, GroupMaxStreams: 1, GroupMaxTranscodes: 1, StreamPriority: priority, GroupEvictionPolicy: EvictionPolicyOldestStarted}, nil
+			})
+			if withDecider {
+				mgr.SetAdmissionDecider(func(_ context.Context, r AdmissionRequest) (AdmissionDecision, error) {
+					if r.CurrentGroupActiveStreams >= r.Limits.GroupMaxStreams {
+						return AdmissionDecision{ReasonCode: AdmissionReasonGroupMaxStreamsExceeded}, nil
+					}
+					if r.RequiresVideoTranscode && r.CurrentGroupActiveTranscodes >= r.Limits.GroupMaxTranscodes {
+						return AdmissionDecision{ReasonCode: AdmissionReasonGroupMaxTranscodesExceeded}, nil
+					}
+					return AdmissionDecision{Allowed: true}, nil
+				})
+			}
+			paused, err := mgr.StartSession(1, "p1", 1, PlayTranscode, false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			mgr.mu.Lock()
+			old := time.Now().Add(-6 * time.Minute)
+			paused.IsPaused = true
+			paused.StartedAt = old
+			paused.PlanCommittedAt = old
+			paused.LastActivityAt = old
+			paused.LastPlaybackAt = old
+			mgr.mu.Unlock()
+			if _, err := mgr.StartSession(2, "p2", 2, PlayDirect, false); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := mgr.StartSession(3, "p3", 3, PlayTranscode, false); err != nil {
+				t.Fatalf("higher-priority admission should evict both occupied slots: %v", err)
+			}
+			mgr.mu.Lock()
+			count := mgr.groupActiveCountExcludingLocked(10, "")
+			mgr.mu.Unlock()
+			if count > 1 {
+				t.Fatalf("preemption admitted %d active streams into a pool capped at 1", count)
+			}
+		})
+	}
+}
+
+func TestPriorityPreemptionRechecksVictimAfterPolicyEvaluation(t *testing.T) {
+	for _, replacement := range []bool{false, true} {
+		name := "start"
+		if replacement {
+			name = "replacement"
+		}
+		t.Run(name, func(t *testing.T) {
+			mgr := NewSessionManager(0, 0)
+			priority := 1
+			mgr.SetLimitProvider(func(_ context.Context, userID int) (SessionLimits, error) {
+				p := priority
+				if userID == 2 {
+					p = 2
+				}
+				return SessionLimits{AccessGroupID: 10, GroupMaxTranscodes: 1, StreamPriority: p, GroupEvictionPolicy: EvictionPolicyOldestStarted}, nil
+			})
+			victim, err := mgr.StartSession(1, "p1", 1, PlayTranscode, false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var own *Session
+			if replacement {
+				own, err = mgr.StartSession(2, "p2", 2, PlayDirect, false)
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+			mgr.SetAdmissionDecider(func(ctx context.Context, r AdmissionRequest) (AdmissionDecision, error) {
+				if r.CurrentGroupActiveTranscodes >= 1 {
+					return AdmissionDecision{ReasonCode: AdmissionReasonGroupMaxTranscodesExceeded}, nil
+				}
+				// Another admission refreshes the live account while the policy
+				// engine evaluates the proposed post-eviction occupancy.
+				priority = 3
+				if err := mgr.refreshSessionGroups(ctx); err != nil {
+					t.Fatal(err)
+				}
+				return AdmissionDecision{Allowed: true}, nil
+			})
+			if replacement {
+				err = mgr.CheckReplacementAllowed(t.Context(), own.ID, PlayTranscode, false)
+			} else {
+				_, err = mgr.StartSession(2, "p2", 2, PlayTranscode, false)
+			}
+			if !errors.Is(err, ErrGroupTooManyTranscodes) {
+				t.Fatalf("admission = %v, want group transcode denial", err)
+			}
+			if _, err := mgr.GetSession(victim.ID); err != nil {
+				t.Fatalf("higher-priority victim was evicted: %v", err)
+			}
+		})
+	}
+}
+
+func TestPriorityPreemptionHonorsTightenedPoolCap(t *testing.T) {
+	mgr := NewSessionManager(0, 0)
+	poolCap := 2
+	mgr.SetLimitProvider(func(_ context.Context, userID int) (SessionLimits, error) {
+		return SessionLimits{AccessGroupID: 10, GroupMaxStreams: poolCap, StreamPriority: userID, GroupEvictionPolicy: EvictionPolicyOldestStarted}, nil
+	})
+	for range 2 {
+		if _, err := mgr.StartSession(1, "p1", 1, PlayDirect, false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	poolCap = 1
+	if _, err := mgr.StartSession(2, "p2", 2, PlayDirect, false); err != nil {
+		t.Fatal(err)
+	}
+	if count := mgr.ActiveCount(1); count != 0 {
+		t.Fatalf("tightened pool retained %d old streams alongside its new stream", count)
+	}
 }

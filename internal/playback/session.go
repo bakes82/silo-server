@@ -767,6 +767,7 @@ func (m *SessionManager) StartSessionWithFilesContext(
 		}
 
 		var plannedVictims []*Session
+		var victimStates []preemptionVictimState
 		if !decision.Allowed {
 			if !isGroupPoolReasonCode(decision.ReasonCode) {
 				return nil, admissionDenyError(decision.ReasonCode)
@@ -778,7 +779,8 @@ func (m *SessionManager) StartSessionWithFilesContext(
 				return nil, admissionDenyError(decision.ReasonCode)
 			}
 			plannedVictims = victims
-			adjUserS, adjUserT, adjGroupS, adjGroupT, adjParentS, adjParentT := adjustedCountsAfterVictims(
+			victimStates = m.snapshotPreemptionVictimsLocked(victims)
+			adjUserS, adjUserT, adjGroupS, adjGroupT, adjParentS, adjParentT := m.adjustedCountsAfterVictims(
 				userID, limits, plannedVictims,
 				activeStreams, activeTranscodes, groupStreams, groupTranscodes, parentStreams, parentTranscodes,
 			)
@@ -808,13 +810,7 @@ func (m *SessionManager) StartSessionWithFilesContext(
 		}
 
 		m.mu.Lock()
-		victimsStillPresent := true
-		for _, v := range plannedVictims {
-			if live, ok := m.sessions[v.ID]; !ok || live != v {
-				victimsStillPresent = false
-				break
-			}
-		}
+		victimsStillPresent := m.preemptionVictimsUnchangedLocked(victimStates)
 		groupStreamsChanged := limits.GroupMaxStreams > 0 && groupStreams != m.groupActiveCountExcludingLocked(limits.AccessGroupID, "")
 		groupTranscodesChanged := limits.GroupMaxTranscodes > 0 && groupTranscodes != m.groupTranscodeCountExcludingLocked(limits.AccessGroupID, "")
 		parentStreamsChanged := limits.ParentGroupMaxStreams > 0 && parentStreams != m.groupActiveCountExcludingLocked(limits.ParentAccessGroupID, "")
@@ -1226,6 +1222,7 @@ func (m *SessionManager) CheckReplacementAllowed(ctx context.Context, sessionID 
 			return ErrPlaybackNotAllowed
 		}
 		var plannedVictims []*Session
+		var victimStates []preemptionVictimState
 		if !decision.Allowed {
 			if !isGroupPoolReasonCode(decision.ReasonCode) {
 				return admissionDenyError(decision.ReasonCode)
@@ -1237,7 +1234,8 @@ func (m *SessionManager) CheckReplacementAllowed(ctx context.Context, sessionID 
 				return admissionDenyError(decision.ReasonCode)
 			}
 			plannedVictims = victims
-			adjUserS, adjUserT, adjGroupS, adjGroupT, adjParentS, adjParentT := adjustedCountsAfterVictims(
+			victimStates = m.snapshotPreemptionVictimsLocked(victims)
+			adjUserS, adjUserT, adjGroupS, adjGroupT, adjParentS, adjParentT := m.adjustedCountsAfterVictims(
 				userID, limits, plannedVictims,
 				otherStreams, otherTranscodes, otherGroupStreams, otherGroupTranscodes, otherParentStreams, otherParentTranscodes,
 			)
@@ -1267,13 +1265,7 @@ func (m *SessionManager) CheckReplacementAllowed(ctx context.Context, sessionID 
 		}
 		m.mu.Lock()
 		stillCurrent, stillExists := m.sessions[sessionID]
-		victimsStillPresent := true
-		for _, v := range plannedVictims {
-			if live, ok := m.sessions[v.ID]; !ok || live != v {
-				victimsStillPresent = false
-				break
-			}
-		}
+		victimsStillPresent := m.preemptionVictimsUnchangedLocked(victimStates)
 		groupStreamsStable := limits.GroupMaxStreams <= 0 || otherGroupStreams == m.groupActiveCountExcludingLocked(limits.AccessGroupID, sessionID)
 		groupTranscodesStable := limits.GroupMaxTranscodes <= 0 || otherGroupTranscodes == m.groupTranscodeCountExcludingLocked(limits.AccessGroupID, sessionID)
 		parentStreamsStable := limits.ParentGroupMaxStreams <= 0 || otherParentStreams == m.groupActiveCountExcludingLocked(limits.ParentAccessGroupID, sessionID)

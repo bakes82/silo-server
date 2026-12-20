@@ -893,7 +893,7 @@ func newChiRouter(deps Dependencies) chi.Router {
 				}
 				groups := make(map[int]playback.SessionGroup, len(memberships))
 				for id, group := range memberships {
-					groups[id] = playback.SessionGroup{AccessGroupID: group.AccessGroupID}
+					groups[id] = playback.SessionGroup{AccessGroupID: group.AccessGroupID, ParentAccessGroupID: group.ParentAccessGroupID, StreamPriority: group.StreamPriority}
 				}
 				return groups, nil
 			})

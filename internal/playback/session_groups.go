@@ -5,7 +5,9 @@ import "context"
 // SessionGroup is the current membership used to charge a live session to a
 // shared pool. Membership belongs to the account, not to the playback attempt.
 type SessionGroup struct {
-	AccessGroupID int64
+	AccessGroupID       int64
+	ParentAccessGroupID int64
+	StreamPriority      int
 }
 
 // SessionGroupProvider reads memberships together, so admission does not issue
@@ -51,7 +53,7 @@ func (m *SessionManager) refreshSessionGroups(ctx context.Context) error {
 			if err != nil {
 				return err
 			}
-			groups[id] = SessionGroup{AccessGroupID: limits.AccessGroupID}
+			groups[id] = SessionGroup{AccessGroupID: limits.AccessGroupID, ParentAccessGroupID: limits.ParentAccessGroupID, StreamPriority: limits.StreamPriority}
 		}
 	}
 	m.mu.Lock()
@@ -59,6 +61,8 @@ func (m *SessionManager) refreshSessionGroups(ctx context.Context) error {
 	for _, s := range m.sessions {
 		if group, ok := groups[s.UserID]; ok {
 			s.AccessGroupID = group.AccessGroupID
+			s.ParentAccessGroupID = group.ParentAccessGroupID
+			s.StreamPriority = group.StreamPriority
 		}
 	}
 	return nil
