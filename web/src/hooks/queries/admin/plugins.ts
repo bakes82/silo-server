@@ -29,7 +29,7 @@ import type {
 } from "@/api/types";
 import { uploadAdminPlugin } from "@/api/v2/adminPluginUpload";
 import type { ChunkedUploadProgress } from "@/api/v2/adminPluginUpload";
-import { adminKeys } from "../keys";
+import { adminKeys, settingsKeys } from "../keys";
 import { refreshRatingChoice } from "../ratingsSurfaceRefresh";
 import { refreshAuthProviders } from "../authProviders";
 
@@ -45,6 +45,7 @@ function invalidatePluginQueries(queryClient: ReturnType<typeof useQueryClient>)
     queryClient.invalidateQueries({ queryKey: adminKeys.pluginRepositories() }),
     queryClient.invalidateQueries({ queryKey: adminKeys.pluginCatalog() }),
     queryClient.invalidateQueries({ queryKey: adminKeys.pluginInstallations() }),
+    queryClient.invalidateQueries({ queryKey: settingsKeys.plugins() }),
     queryClient.invalidateQueries({ queryKey: adminKeys.pluginProvisioningStatus() }),
     queryClient.invalidateQueries({ queryKey: adminKeys.pluginCatalogSettings() }),
   ]);

@@ -81,7 +81,13 @@ do not enter that intersection.
 Disabling suspends authentication while preserving consent. Re-enabling restores
 only the still-approved permissions. Explicit revocation deletes active and
 pending credentials and clears approval; it requires fresh administrator approval
-to restore access. Uninstalling cascades deletion of managed keys and grants.
+to restore access. Revocation leaves the installation and its task bindings enabled:
+jobs may still run, but Silo API requests using revoked permissions are denied.
+Plugins whose active required permissions lack a usable grant
+are excluded from user navigation and settings; admin management keeps the
+installation but marks its routes non-navigable. A held update does not hide the
+approved running package, and optional permissions do not gate navigation.
+Uninstalling cascades deletion of managed keys and grants.
 Approval, revocation, and administrator-triggered scope changes record domain
 audit entries with safe scope and credential identifiers, never bearer material.
 Unattended changes retain the existing plugin update reporting; they have no

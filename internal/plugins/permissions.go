@@ -127,20 +127,20 @@ func scanPermissionRecord(row interface{ Scan(...any) error }) (*permissionRecor
 	}
 	return r, nil
 }
-func (p *PermissionService) PendingInstallations(ctx context.Context) (map[int]bool, error) {
+func (p *PermissionService) InstallationPermissions(ctx context.Context) (map[int]*PluginPermissions, error) {
 	rows, err := p.installations.pool.Query(ctx, permissionSelect)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	result := map[int]bool{}
+	result := map[int]*PluginPermissions{}
 	for rows.Next() {
 		r, readErr := scanPermissionRecord(rows)
 		if readErr != nil {
 			return nil, readErr
 		}
 		v := p.view(r)
-		result[v.InstallationID] = v.Pending || (v.PendingUpdate != nil && !v.PendingUpdate.Approved)
+		result[v.InstallationID] = v
 	}
 	return result, rows.Err()
 }

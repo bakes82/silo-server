@@ -2650,3 +2650,6 @@
 
 # Native API wiring must decrypt approved installation grants when enabling.
 ./internal/api TestV2ApprovedPluginCanEnableDB
+
+# Revoked required grants hide plugin links while management and held updates remain available.
+./internal/api/handlers TestPluginNavigationFollowsRequiredGrantsDB

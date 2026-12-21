@@ -1,7 +1,11 @@
 package handlers
 
 import (
+	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -10,7 +14,9 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/Silo-Server/silo-server/internal/auth"
 	"github.com/Silo-Server/silo-server/internal/plugins"
+	"github.com/Silo-Server/silo-server/internal/secret"
 )
 
 // A row admitted before the host refused "." and ".." identities never loads.
@@ -220,5 +226,159 @@ func newPluginHandlerDB(t *testing.T) (*pgxpool.Pool, *PluginHandler) {
 		installations: installations,
 		configs:       configs,
 		service:       plugins.NewService(repositories, installations, configs, nil, nil, nil),
+	}
+}
+
+// Required grant loss must remove links without hiding the admin's management
+// row. A held update cannot take away the approved active package's links.
+func TestPluginNavigationFollowsRequiredGrantsDB(t *testing.T) {
+	pool, h := newPluginHandlerDB(t)
+	ctx := t.Context()
+	name := fmt.Sprintf("navigation-%d", time.Now().UnixNano())
+	var admin int
+	if err := pool.QueryRow(ctx, `INSERT INTO users(username,email,password_hash,role,permissions)
+		VALUES($1,$2,'x','admin','{}') RETURNING id`, name, name+"@example.test").Scan(&admin); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _, _ = pool.Exec(context.WithoutCancel(ctx), `DELETE FROM users WHERE id=$1`, admin) })
+	cipher, err := secret.New(bytes.Repeat([]byte("n"), secret.MinMasterKeyLen))
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.installations = plugins.NewInstallationStore(pool, cipher)
+	h.service = plugins.NewService(h.repositories, h.installations, h.configs, nil, nil, nil)
+	permissions := plugins.NewPermissionService(h.installations, cipher, auth.PluginHostAPIKeys{Keys: auth.NewAPIKeyRepository(pool)}, nil)
+	h.service.SetPermissionService(permissions)
+	installation, archive := createPluginNavigationFixture(t, pool, h, name, true)
+	assertPluginNavigation(t, h, installation.ID, false, true)
+	approve := func() {
+		t.Helper()
+		if _, err := permissions.Approve(ctx, admin, installation.ID, "current", nil, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	approve()
+	if err := h.installations.Update(ctx, installation.ID, plugins.UpdateInstallationInput{Enabled: new(true)}); err != nil {
+		t.Fatal(err)
+	}
+	assertPluginNavigation(t, h, installation.ID, true, false)
+	if _, err := permissions.Revoke(ctx, admin, installation.ID, nil); err != nil {
+		t.Fatal(err)
+	}
+	assertPluginNavigation(t, h, installation.ID, false, true)
+	approve()
+	assertPluginNavigation(t, h, installation.ID, true, false)
+	update := archive([]string{auth.ScopeAdminUsers, auth.ScopeAdminSessionsControl})
+	if err := h.installations.Update(ctx, installation.ID, plugins.UpdateInstallationInput{Version: new("2.0.0"), Archive: &update}); !errors.Is(err, plugins.ErrPermissionsRequired) {
+		t.Fatalf("expanded update: %v", err)
+	}
+	assertPluginNavigation(t, h, installation.ID, true, true)
+	if _, err := pool.Exec(ctx, `DELETE FROM plugin_permission_grants WHERE plugin_installation_id=$1`, installation.ID); err != nil {
+		t.Fatal(err)
+	}
+	assertPluginNavigation(t, h, installation.ID, false, true)
+	optional, _ := createPluginNavigationFixture(t, pool, h, name, false)
+	assertPluginNavigation(t, h, optional.ID, true, false)
+}
+
+func createPluginNavigationFixture(t *testing.T, pool *pgxpool.Pool, h *PluginHandler, name string, required bool) (*plugins.Installation, func([]string) plugins.ArchiveInput) {
+	t.Helper()
+	ctx := t.Context()
+	id := fmt.Sprintf("test.%s-%t", name, required)
+	dir := t.TempDir()
+	binary := []byte("synthetic navigation plugin")
+	checksum := fmt.Sprintf("%x", sha256.Sum256(binary))
+	archive := func(scopes []string) plugins.ArchiveInput {
+		t.Helper()
+		manifest, err := json.Marshal(map[string]any{
+			"plugin_id": id, "version": "1.0.0", "silo_api_version": "v1", "checksum": checksum,
+			"supported_platforms":  []map[string]string{{"os": "linux", "arch": "amd64"}},
+			"capabilities":         []map[string]string{{"type": "http_routes.v1", "id": "ui"}},
+			"host_api_permissions": plugins.HostAPIPermissions{Required: scopes, Optional: []string{auth.ScopeAdminMonitorRead}},
+			"http_routes": []map[string]any{
+				{"method": "GET", "path": "/home", "access": "authenticated", "navigable": true, "navigation_kind": "user"},
+				{"method": "GET", "path": "/owner", "access": "admin", "navigable": true, "navigation_kind": "admin"},
+			},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return plugins.ArchiveInput{ManifestJSON: manifest, Checksum: checksum, Bytes: append(binary, manifest...)}
+	}
+	var requiredScopes []string
+	if required {
+		requiredScopes = []string{auth.ScopeAdminUsers}
+	}
+	initial := archive(requiredScopes)
+	if err := os.WriteFile(filepath.Join(dir, "manifest.json"), initial.ManifestJSON, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(dir, "plugin")
+	if err := os.WriteFile(path, binary, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	installation, err := h.installations.Create(ctx, plugins.CreateInstallationInput{
+		PluginID: id, Version: "1.0.0", InstallPath: path, Enabled: true, Archive: initial,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_, _ = pool.Exec(context.WithoutCancel(ctx), `DELETE FROM plugin_installations WHERE id=$1`, installation.ID)
+	})
+	return installation, archive
+}
+
+func assertPluginNavigation(t *testing.T, h *PluginHandler, id int, navigable, pending bool) {
+	t.Helper()
+	ctx := t.Context()
+	assertView := func(view PluginInstallationView) {
+		t.Helper()
+		if view.PermissionsPending != pending || len(view.Routes) != 2 {
+			t.Fatalf("management view: pending=%v routes=%d, want pending=%v and two routes", view.PermissionsPending, len(view.Routes), pending)
+		}
+		for _, route := range view.Routes {
+			if route.Navigable != navigable {
+				t.Fatalf("route %s navigable=%v, want %v", route.Path, route.Navigable, navigable)
+			}
+		}
+	}
+	views, err := h.ListAdminPluginInstallations(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, view := range views {
+		if view.ID == id {
+			found = true
+			assertView(view)
+		}
+	}
+	if !found {
+		t.Fatal("management row disappeared")
+	}
+	installation, err := h.installations.GetByID(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	detail, err := h.buildInstallationResponse(ctx, installation, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertView(detail)
+	users, err := h.ListUserPluginSettings(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	listed := false
+	for _, view := range users {
+		listed = listed || view.ID == id
+	}
+	if listed != navigable {
+		t.Fatalf("user navigation listed=%v, want %v", listed, navigable)
+	}
+	_, _, err = h.loadUserConfigInstallation(ctx, id)
+	if (navigable && err != nil) || (!navigable && !errors.Is(err, plugins.ErrInstallationNotFound)) {
+		t.Fatalf("direct user settings: %v", err)
 	}
 }

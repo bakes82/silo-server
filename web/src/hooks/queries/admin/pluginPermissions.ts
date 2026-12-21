@@ -9,7 +9,7 @@ import {
   type PluginPermissionApproval,
   type PluginPermissionsEditor,
 } from "@/api/v2/adminPluginPermissions";
-import { adminKeys } from "../keys";
+import { adminKeys, settingsKeys } from "../keys";
 
 const permissionsKey = (id: string, scope: string) => [
   ...adminKeys.pluginInstallations(),
@@ -59,6 +59,7 @@ export function useSavePluginPermissions() {
           exact: true,
         }),
         queryClient.invalidateQueries({ queryKey: adminKeys.pluginInstallations() }),
+        queryClient.invalidateQueries({ queryKey: settingsKeys.plugins() }),
       ]);
     },
   });

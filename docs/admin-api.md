@@ -4129,6 +4129,11 @@ capabilities (installations, catalog entries, and the install, upload and update
 when the plugin declares neither. For an installation they come from the capability stored at
 install or update, which is what routing reads.
 
+Installations with required host API permissions awaiting approval remain in this
+management list, but their routes have `navigable: false`. This includes revoked
+or unusable grants. An unapproved pending update does not hide the approved active
+version's navigation. Optional permissions do not gate navigation.
+
 An installation whose last automatic update failed carries `update_failure`: the `version`
 Silo tried, the `reason` (the same administrator-facing text a manual update would show, or a
 generic line pointing at the server log; never a URL or checksum) and `failed_at`. The update
