@@ -170,7 +170,7 @@ describe("pluginStatus", () => {
     expect(pluginStatus(installation())).toMatchObject({ label: "Active", attention: false });
   });
 
-  it("never asks for attention on a plugin that is off", () => {
+  it("does not ask for attention on an off plugin without pending permissions", () => {
     const off = installation({
       enabled: false,
       global_config_schema: REQUIRED_ACCOUNT,
@@ -179,6 +179,17 @@ describe("pluginStatus", () => {
     expect(pluginStatus(off)).toMatchObject({ label: "Off", attention: false });
     expect(matchesInstalledFilter(off, "off")).toBe(true);
     expect(matchesInstalledFilter(off, "attention")).toBe(false);
+  });
+
+  it("keeps disabled installations awaiting permission approval in Needs attention", () => {
+    const pending = installation({ enabled: false, permissions_pending: true });
+    expect(pluginStatus(pending)).toMatchObject({
+      label: "Needs approval",
+      attention: true,
+      rank: 2,
+    });
+    expect(matchesInstalledFilter(pending, "attention")).toBe(true);
+    expect(matchesInstalledFilter(pending, "off")).toBe(true);
   });
 
   it("sorts by the same catalog fallback name the tiles show", () => {

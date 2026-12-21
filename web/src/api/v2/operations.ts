@@ -39,6 +39,8 @@ export const v2Operations = {
   "DELETE /api/v2/admin/overlay-images/{ref}": "deleteAdminOverlayImage",
   "DELETE /api/v2/admin/overlays/{slug}": "deleteAdminOverlay",
   "DELETE /api/v2/admin/plugins/installations/{id}": "deleteAdminPluginInstallation",
+  "DELETE /api/v2/admin/plugins/installations/{id}/permissions/approval":
+    "revokeAdminPluginPermissions",
   "DELETE /api/v2/admin/plugins/repositories/{id}": "deleteAdminPluginRepository",
   "DELETE /api/v2/admin/plugins/uploads/chunked/{upload_id}": "cancelAdminPluginUpload",
   "DELETE /api/v2/admin/policy/documents/{id}": "deleteAdminPolicyDocument",
@@ -295,6 +297,8 @@ export const v2Operations = {
   "GET /api/v2/admin/plugins/installations/{id}/group-mapping": "getAdminPluginGroupMapping",
   "GET /api/v2/admin/plugins/installations/{id}/group-mapping/accounts":
     "listAdminPluginGroupMappingAccounts",
+  "GET /api/v2/admin/plugins/installations/{id}/permissions": "getAdminPluginPermissions",
+  "GET /api/v2/admin/plugins/permissions/capabilities": "getAdminPluginPermissionCapabilities",
   "GET /api/v2/admin/plugins/provisioning-status": "listAdminPluginProvisioningStatus",
   "GET /api/v2/admin/plugins/repositories": "listAdminPluginRepositories",
   "GET /api/v2/admin/policy/decisions": "listAdminPolicyDecisions",
@@ -324,6 +328,7 @@ export const v2Operations = {
   "GET /api/v2/admin/requests": "listAdminRequests",
   "GET /api/v2/admin/requests/capabilities": "getAdminRequestCapabilities",
   "GET /api/v2/admin/requests/counts": "getAdminRequestCounts",
+  "GET /api/v2/admin/requests/media-detail/{media_type}/{tmdb_id}": "getAdminRequestMediaDetail",
   "GET /api/v2/admin/requests/{id}/events": "listAdminRequestEvents",
   "GET /api/v2/admin/requests/{id}/poster": "getAdminRequestPoster",
   "GET /api/v2/admin/sections": "listAdminSections",
@@ -1156,6 +1161,8 @@ export const v2Operations = {
   "PUT /api/v2/admin/plugins/installations/{id}/auth-binding": "updateAdminPluginAuthBinding",
   "PUT /api/v2/admin/plugins/installations/{id}/config": "updateAdminPluginInstallationConfig",
   "PUT /api/v2/admin/plugins/installations/{id}/group-mapping": "updateAdminPluginGroupMapping",
+  "PUT /api/v2/admin/plugins/installations/{id}/permissions/approval":
+    "approveAdminPluginPermissions",
   "PUT /api/v2/admin/plugins/installations/{id}/task-bindings/{capability_id}":
     "updateAdminPluginTaskBinding",
   "PUT /api/v2/admin/plugins/repositories/{id}": "updateAdminPluginRepository",

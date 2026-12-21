@@ -168,6 +168,7 @@ type PluginCatalogEntryView struct {
 }
 
 type PluginInstallationView struct {
+	PermissionsPending bool                     `json:"permissions_pending,omitempty"`
 	ID                 int                      `json:"id"`
 	RepositoryID       *int                     `json:"repository_id,omitempty"`
 	PluginID           string                   `json:"plugin_id"`
@@ -821,6 +822,13 @@ func (h *PluginHandler) buildInstallationResponses(
 	if err != nil {
 		return nil, err
 	}
+	pending := map[int]bool{}
+	if h.service != nil && h.service.PermissionService() != nil {
+		pending, err = h.service.PermissionService().PendingInstallations(ctx)
+		if err != nil {
+			return nil, err
+		}
+	}
 	response := make([]PluginInstallationView, 0, len(installations))
 	for _, installation := range installations {
 		// The reserved builtin row is not a manageable plugin: old web builds
@@ -856,6 +864,7 @@ func (h *PluginHandler) buildInstallationResponses(
 		if err != nil {
 			return nil, err
 		}
+		item.PermissionsPending = pending[item.ID]
 		response = append(response, item)
 	}
 	return response, nil
@@ -889,7 +898,7 @@ func (h *PluginHandler) buildInstallationResponse(
 	if err != nil {
 		return PluginInstallationView{}, err
 	}
-	return h.buildInstallationResponseWithBindings(
+	item, err := h.buildInstallationResponseWithBindings(
 		ctx,
 		installation,
 		manifest,
@@ -898,6 +907,17 @@ func (h *PluginHandler) buildInstallationResponse(
 		repositoriesByID,
 		ownership,
 	)
+	if err != nil {
+		return PluginInstallationView{}, err
+	}
+	if h.service != nil && h.service.PermissionService() != nil {
+		permissions, err := h.service.PermissionService().Permissions(ctx, installation.ID)
+		if err != nil {
+			return PluginInstallationView{}, err
+		}
+		item.PermissionsPending = permissions.Pending || (permissions.PendingUpdate != nil && !permissions.PendingUpdate.Approved)
+	}
+	return item, nil
 }
 
 // installationSource reports where an installation came from and whether its

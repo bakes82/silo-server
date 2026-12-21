@@ -247,7 +247,8 @@ var secretTables = []secretTable{
 	{name: tableAPIKeys, handling: secretCarried, why: "API keys", carry: &carrySpec{
 		key: "id", same: []string{"id", columnUserID, "key_hash", "key_prefix"}, credential: everyRow,
 		owned: ownerCarried(columnUserID), owners: []string{columnUserID},
-		describe: `format('API key %s %L (account %s)', r.id, r.label, r.user_id)`,
+		ownedForColumns: pluginAPIKeyCarryOwner,
+		describe:        `format('API key %s %L (account %s)', r.id, r.label, r.user_id)`,
 		// A key bound to a profile acts only as that profile. Carried into
 		// a backup taken before keys could be bound, it would become an
 		// account key that names any profile.
@@ -407,6 +408,11 @@ var secretTables = []secretTable{
 	{name: tablePluginProvisionOwnership, handling: secretCarried, why: "deployment plugin ownership", carry: &carrySpec{
 		key: columnInstallation, same: []string{columnInstallation}, credential: everyRow, owned: pluginInstalled,
 		describe: `format('deployment ownership of plugin installation %s', r.plugin_installation_id)`,
+	}},
+	{name: "plugin_permission_grants", handling: secretCarried, why: "administrator-approved plugin host API permissions and managed credentials", carry: &carrySpec{
+		key: columnInstallation, same: []string{columnInstallation}, credential: everyRow,
+		owned:    pluginInstalled + ` AND (r.approved_by_user_id IS NULL OR EXISTS (SELECT 1 FROM users u WHERE u.id=r.approved_by_user_id))`,
+		describe: `format('host API permissions of plugin installation %s', r.plugin_installation_id)`,
 	}},
 	{name: "plugin_instance_state", handling: secretCarried, why: "plugin state, which may hold an outside account's tokens", carry: &carrySpec{
 		key: "plugin_installation_id, host_scope, state_key", same: []string{columnInstallation, "host_scope", "state_key"}, credential: everyRow, owned: pluginInstalled,
@@ -968,4 +974,13 @@ func pauseGroupMappings(ctx context.Context, tx pgx.Tx, result *CarriedCredentia
 		return fmt.Errorf("clearing recorded group memberships: %w", err)
 	}
 	return nil
+}
+
+// A plugin key must never become a personal key when restoring an older schema.
+func pluginAPIKeyCarryOwner(columns []string) string {
+	owned := ownerCarried(columnUserID)
+	if !slices.Contains(columns, columnInstallation) {
+		return owned + ` AND NOT EXISTS (SELECT 1 FROM json_array_elements($1::json) j WHERE j->>'id'=r.id::text AND j->>'plugin_installation_id' IS NOT NULL)`
+	}
+	return owned + ` AND (r.plugin_installation_id IS NULL OR ` + pluginInstalled + `)`
 }

@@ -66,14 +66,17 @@ type Config struct {
 	// NetworkAccess issues the ingress token for every network access provider
 	// the host starts, revokes it when the process stops, and receives status
 	// pushes. When nil, providers get no token and pushes are dropped.
-	NetworkAccess NetworkAccessBroker
+	NetworkAccess      NetworkAccessBroker
+	HostAPICredentials HostAPICredentialSource
 }
 
 type StartRequest struct {
-	InstallationID int
-	BinaryPath     string
-	Manifest       *pluginv1.PluginManifest
-	Config         []*pluginv1.ConfigEntry
+	InstallationPath  string
+	RuntimeGeneration int64
+	InstallationID    int
+	BinaryPath        string
+	Manifest          *pluginv1.PluginManifest
+	Config            []*pluginv1.ConfigEntry
 	// StopWhenIdle lets the host stop the process after Config.IdleStopAfter
 	// without use. Only set it for a plugin whose callers go back through
 	// Client or Start before every call, so the next one starts it again.
@@ -108,6 +111,7 @@ type Host struct {
 	instanceState       InstanceStateStore
 	runtimeHostForStart func(context.Context) (HostInfoFunc, InstanceStateStore, error)
 	networkAccess       NetworkAccessBroker
+	hostAPICredentials  HostAPICredentialSource
 
 	mu        sync.RWMutex
 	instances map[int]*instance
@@ -184,6 +188,7 @@ func NewHost(cfg Config) *Host {
 		instanceState:       cfg.InstanceState,
 		runtimeHostForStart: cfg.RuntimeHostForStart,
 		networkAccess:       cfg.NetworkAccess,
+		hostAPICredentials:  cfg.HostAPICredentials,
 		instances:           make(map[int]*instance),
 		starting:            make(map[int]chan struct{}),
 		idleStopping:        make(map[int]chan struct{}),
@@ -301,7 +306,7 @@ func (h *Host) Start(ctx context.Context, req StartRequest) (*Client, error) {
 		return nil, fmt.Errorf("unexpected plugin runtime client type %T", rawClient)
 	}
 
-	if err := h.bindRuntimeHost(ctx, rpcClient, used, req.Manifest.GetPluginId(), req.InstallationID, provider, ingressToken, hostInfo, instanceState); err != nil {
+	if err := h.bindRuntimeHost(ctx, rpcClient, used, req.Manifest.GetPluginId(), req.InstallationID, provider, ingressToken, hostInfo, instanceState, req.InstallationPath, req.RuntimeGeneration); err != nil {
 		_ = protocol.Close()
 		process.Kill()
 		return nil, fmt.Errorf("bind runtime host: %w", err)
@@ -628,9 +633,9 @@ func (h *Host) teardown(instance *instance, graceful bool) {
 // tears it down.
 //
 // Skipped when no RuntimeHost services are configured.
-func (h *Host) bindRuntimeHost(ctx context.Context, sdkClient *sdkruntime.Client, used *activity, pluginID string, installationID int, provider, ingressToken string, hostInfo HostInfoFunc, instanceState InstanceStateStore) error {
+func (h *Host) bindRuntimeHost(ctx context.Context, sdkClient *sdkruntime.Client, used *activity, pluginID string, installationID int, provider, ingressToken string, hostInfo HostInfoFunc, instanceState InstanceStateStore, installationPath string, generation int64) error {
 	if h.eventPublisher == nil && h.libraryLister == nil && h.catalogPresence == nil && h.installedPlugins == nil && h.globalConfigSetter == nil &&
-		hostInfo == nil && instanceState == nil && h.networkAccess == nil {
+		hostInfo == nil && instanceState == nil && h.networkAccess == nil && h.hostAPICredentials == nil {
 		return nil
 	}
 
@@ -653,6 +658,9 @@ func (h *Host) bindRuntimeHost(ctx context.Context, sdkClient *sdkruntime.Client
 			HostInfo:              hostInfo,
 			InstanceState:         instanceState,
 			NetworkAccess:         h.networkAccess,
+			HostAPICredentials:    h.hostAPICredentials,
+			InstallationPath:      installationPath,
+			RuntimeGeneration:     generation,
 			Logger:                h.logger,
 			PluginID:              pluginID,
 			InstallationID:        installationID,
@@ -660,6 +668,7 @@ func (h *Host) bindRuntimeHost(ctx context.Context, sdkClient *sdkruntime.Client
 			IngressToken:          ingressToken,
 		})
 		pluginv1.RegisterRuntimeHostServer(s, srv)
+		pluginv1.RegisterHostAPICredentialsServer(s, srv)
 		return s
 	})
 

@@ -96,6 +96,9 @@ func adminPluginInstallationID(id ID) (int, *Problem) {
 // adminPluginMutationProblem maps the seam's typed errors. Validation detail
 // from the plugin's own schema is the operator's feedback and is kept.
 func adminPluginMutationProblem(err error) error {
+	if errors.Is(err, plugins.ErrPermissionsRequired) {
+		return NewProblem(TypeConflict, "This plugin requires permission approval. Review its permissions before enabling it or installing an update.")
+	}
 	if errors.Is(err, plugins.ErrManagedByEnvironment) {
 		location := locationBody
 		if locked, ok := errors.AsType[*plugins.ManagedByEnvironmentError](err); ok && locked.Field != "" {

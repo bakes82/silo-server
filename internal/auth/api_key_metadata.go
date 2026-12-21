@@ -61,7 +61,7 @@ func scanAPIKeyMetadata(row interface{ Scan(...any) error }) (*models.APIKeyMeta
 }
 
 func (r *APIKeyRepository) GetMetadataByID(ctx context.Context, id int64) (*models.APIKeyMetadata, error) {
-	return scanAPIKeyMetadata(r.pool.QueryRow(ctx, `SELECT `+apiKeyMetadataColumns+` FROM api_keys ak WHERE ak.id=$1`, id))
+	return scanAPIKeyMetadata(r.pool.QueryRow(ctx, `SELECT `+apiKeyMetadataColumns+` FROM api_keys ak WHERE ak.id=$1 AND `+pluginAPIKeyActive("ak"), id))
 }
 
 // ListByUser omits the full key in SQL as well as in its return type.

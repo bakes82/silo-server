@@ -23,19 +23,32 @@ export interface PluginStatus {
 
 /**
  * The plugins page's status for an installation. It adds "Needs setup" to
- * pluginStatusIndicator's runtime states. A plugin that is off never needs
- * attention; the Off filter covers it.
+ * pluginStatusIndicator's runtime states. Disabled plugins only need attention
+ * when required permissions await approval; the Off filter still includes them.
  */
 export function pluginStatus(installation: PluginInstallation): PluginStatus {
   const indicator = pluginStatusIndicator(installation);
-  if (!installation.enabled) {
+  if (!installation.enabled && !installation.permissions_pending) {
     return { ...indicator, textClass: "text-muted-foreground", attention: false, rank: 4 };
   }
-  if (installation.runtime.state === "failed") {
+  if (installation.enabled && installation.runtime.state === "failed") {
     return { ...indicator, textClass: "text-destructive", attention: true, rank: 0 };
   }
-  if (installation.runtime.resident && installation.runtime.state === "backoff") {
+  if (
+    installation.enabled &&
+    installation.runtime.resident &&
+    installation.runtime.state === "backoff"
+  ) {
     return { ...indicator, textClass: "text-warning", attention: true, rank: 1 };
+  }
+  if (installation.permissions_pending) {
+    return {
+      label: t("web.admin.plugins.permissions.needsApproval"),
+      dotClass: "bg-warning",
+      textClass: "text-warning",
+      attention: true,
+      rank: 2,
+    };
   }
   const missing = missingRequiredConfig(installation);
   if (missing.length > 0) {

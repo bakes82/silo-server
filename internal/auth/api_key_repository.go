@@ -24,7 +24,7 @@ var (
 	ErrAPIKeyNotFound = errors.New("api key not found")
 )
 
-const apiKeyColumns = `id, user_id, label, rate_tier, scopes, COALESCE(profile_id, ''), created_at, last_used_at` //nolint:gosec // SQL column names, not credentials.
+const apiKeyColumns = `id, user_id, label, rate_tier, scopes, COALESCE(profile_id, ''), created_at, last_used_at, plugin_installation_id` //nolint:gosec // SQL column names, not credentials.
 
 // APIKeyRepository provides CRUD operations for the api_keys table.
 type APIKeyRepository struct {
@@ -48,6 +48,7 @@ func scanAPIKey(row pgx.Row) (*models.APIKey, error) {
 		&k.ProfileID,
 		&k.CreatedAt,
 		&k.LastUsedAt,
+		&k.PluginInstallationID,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -414,7 +415,7 @@ func (r *APIKeyRepository) GetByKey(ctx context.Context, key string) (*models.AP
 	// both the lookup key and verifier, as for password-reset and invitation
 	// link tokens. Do not tighten the public format here: legacy credentials
 	// remain valid.
-	query := `SELECT ` + apiKeyColumns + ` FROM api_keys WHERE key_hash = $1`
+	query := `SELECT ` + apiKeyColumns + ` FROM api_keys WHERE key_hash = $1 AND ` + pluginAPIKeyActive("api_keys")
 	return scanAPIKey(r.pool.QueryRow(ctx, query, HashLinkToken(key)))
 }
 

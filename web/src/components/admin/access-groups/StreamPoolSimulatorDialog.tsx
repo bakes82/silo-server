@@ -306,9 +306,9 @@ export function StreamPoolSimulatorDialog({
           {
             victim: victimMember?.name ?? victim.memberId,
             stream: streamLabel,
-            victimPriority: victimMember?.priority ?? 0,
+            victim_priority: victimMember?.priority ?? 0,
             member: member.name,
-            memberPriority: member.priority,
+            member_priority: member.priority,
           },
         ),
       });
@@ -382,8 +382,8 @@ export function StreamPoolSimulatorDialog({
                   parent: parentGroupName,
                   used: totalStreams,
                   cap: formatCap(parentGroupMaxStreams),
-                  transcodesUsed: totalTranscodes,
-                  transcodesCap: formatCap(parentGroupMaxTranscodes),
+                  transcodes_used: totalTranscodes,
+                  transcodes_cap: formatCap(parentGroupMaxTranscodes),
                 })}
               </p>
             )}

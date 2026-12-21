@@ -2640,3 +2640,10 @@
 # external ID resolution, live collection badges, and viewer access scoping.
 ./internal/overlays TestCustomOverlayCRUDAndItemsSyncDB
 ./internal/overlays TestCustomOverlayCollectionSourceDB
+
+# Installation-bound plugin credentials, package consent, and historical restore safety.
+./internal/auth TestPluginPermissionLifecycleDB
+./internal/auth TestPluginPermissionDeclarationDB
+./internal/plugins TestProvisionPermissionProposalSurvivesRollbackDB
+./internal/backup TestPluginAPIKeyOlderSchemaRestoreDB
+./internal/backup TestPluginPermissionLiveRestoreDB

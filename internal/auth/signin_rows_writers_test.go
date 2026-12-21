@@ -71,6 +71,9 @@ const (
 // foreign key takes on the row (an identity or binding insert) conflicts
 // here only with a delete, and is not listed.
 var installationRowLockers = map[string]string{
+	// Grant initialization and credential retrieval never take the settings lock.
+	"internal/plugins/permission_initialize.go:initializePermissionGrant": beforeSettings,
+	"internal/plugins/permissions.go:HostAPICredential":                   beforeSettings,
 	// Group mapping takes the access group lock, but no settings lock.
 	"internal/auth/group_mapping_admin.go:SaveGroupMapping": beforeSettings,
 	// Provider selection uses FOR SHARE NOWAIT, outside the settings write path.

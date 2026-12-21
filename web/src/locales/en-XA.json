@@ -4887,6 +4887,96 @@
       "value": "⟦Đöŵñļöåđš öñ~~~~~⟧"
     }
   ],
+  "web.admin.access.groups.card.evictionOn": [
+    {
+      "type": 0,
+      "value": "⟦Þŕîöŕîţý éṽîçţîöñ~~~~~~~⟧"
+    }
+  ],
+  "web.admin.access.groups.card.groupStreams": [
+    {
+      "type": 6,
+      "value": "count",
+      "options": {
+        "one": {
+          "value": [
+            {
+              "type": 0,
+              "value": "⟦"
+            },
+            {
+              "type": 1,
+              "value": "count_text"
+            },
+            {
+              "type": 0,
+              "value": " ĝŕöûþ šţŕéåɱ~~~~~~⟧"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 0,
+              "value": "⟦"
+            },
+            {
+              "type": 1,
+              "value": "count_text"
+            },
+            {
+              "type": 0,
+              "value": " ĝŕöûþ šţŕéåɱš~~~~~~⟧"
+            }
+          ]
+        }
+      },
+      "offset": 0,
+      "pluralType": "cardinal"
+    }
+  ],
+  "web.admin.access.groups.card.groupTranscodes": [
+    {
+      "type": 6,
+      "value": "count",
+      "options": {
+        "one": {
+          "value": [
+            {
+              "type": 0,
+              "value": "⟦"
+            },
+            {
+              "type": 1,
+              "value": "count_text"
+            },
+            {
+              "type": 0,
+              "value": " ĝŕöûþ ţŕåñšçöđé~~~~~~~⟧"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 0,
+              "value": "⟦"
+            },
+            {
+              "type": 1,
+              "value": "count_text"
+            },
+            {
+              "type": 0,
+              "value": " ĝŕöûþ ţŕåñšçöđéš~~~~~~~⟧"
+            }
+          ]
+        }
+      },
+      "offset": 0,
+      "pluralType": "cardinal"
+    }
+  ],
   "web.admin.access.groups.card.libraryCount": [
     {
       "type": 6,
@@ -4971,6 +5061,20 @@
       "pluralType": "cardinal"
     }
   ],
+  "web.admin.access.groups.card.priority": [
+    {
+      "type": 0,
+      "value": "⟦Þŕîöŕîţý "
+    },
+    {
+      "type": 1,
+      "value": "priority"
+    },
+    {
+      "type": 0,
+      "value": "~~~~⟧"
+    }
+  ],
   "web.admin.access.groups.card.requestsOff": [
     {
       "type": 0,
@@ -5033,6 +5137,62 @@
       "pluralType": "cardinal"
     }
   ],
+  "web.admin.access.groups.card.streamsPerAccount": [
+    {
+      "type": 6,
+      "value": "count",
+      "options": {
+        "one": {
+          "value": [
+            {
+              "type": 0,
+              "value": "⟦"
+            },
+            {
+              "type": 1,
+              "value": "count_text"
+            },
+            {
+              "type": 0,
+              "value": " šţŕéåɱ / åççöûñţ~~~~~~~⟧"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 0,
+              "value": "⟦"
+            },
+            {
+              "type": 1,
+              "value": "count_text"
+            },
+            {
+              "type": 0,
+              "value": " šţŕéåɱš / åççöûñţ~~~~~~~~⟧"
+            }
+          ]
+        }
+      },
+      "offset": 0,
+      "pluralType": "cardinal"
+    }
+  ],
+  "web.admin.access.groups.card.subGroupOf": [
+    {
+      "type": 0,
+      "value": "⟦Šûƀ-ĝŕöûþ öƒ "
+    },
+    {
+      "type": 1,
+      "value": "parent"
+    },
+    {
+      "type": 0,
+      "value": "~~~~~~⟧"
+    }
+  ],
   "web.admin.access.groups.changes.allPermissions": [
     {
       "type": 0,
@@ -5073,6 +5233,18 @@
     {
       "type": 0,
       "value": "⟦Đöŵñļöåđš~~~~⟧"
+    }
+  ],
+  "web.admin.access.groups.changes.groupStreams": [
+    {
+      "type": 0,
+      "value": "⟦Ĝŕöûþ šţŕéåɱ þööļ~~~~~~~⟧"
+    }
+  ],
+  "web.admin.access.groups.changes.groupTranscodes": [
+    {
+      "type": 0,
+      "value": "⟦Ĝŕöûþ ţŕåñšçöđé þööļ~~~~~~~~⟧"
     }
   ],
   "web.admin.access.groups.changes.householdProfiles": [
@@ -5159,6 +5331,12 @@
     {
       "type": 0,
       "value": "⟦Ŕéǫûéšţš~~~~⟧"
+    }
+  ],
+  "web.admin.access.groups.changes.streamPriority": [
+    {
+      "type": 0,
+      "value": "⟦Đéƒåûļţ šţŕéåɱ þŕîöŕîţý~~~~~~~~~~⟧"
     }
   ],
   "web.admin.access.groups.changes.unlimited": [
@@ -6031,6 +6209,72 @@
       "value": "⟦Ñéŵ ĝŕöûþ~~~~⟧"
     }
   ],
+  "web.admin.access.groups.parent.cannotBeDefault": [
+    {
+      "type": 0,
+      "value": "⟦Šûƀ-ĝŕöûþš çåññöţ ƀé šéţ åš ţĥé šéŕṽéŕ đéƒåûļţ ĝŕöûþ.~~~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "web.admin.access.groups.parent.ceilingSummary": [
+    {
+      "type": 0,
+      "value": "⟦Þåŕéñţ çéîļîñĝ ("
+    },
+    {
+      "type": 1,
+      "value": "parent"
+    },
+    {
+      "type": 0,
+      "value": "): ĝŕöûþ šţŕéåɱš "
+    },
+    {
+      "type": 1,
+      "value": "streams"
+    },
+    {
+      "type": 0,
+      "value": ", ĝŕöûþ ţŕåñšçöđéš "
+    },
+    {
+      "type": 1,
+      "value": "transcodes"
+    },
+    {
+      "type": 0,
+      "value": ".~~~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "web.admin.access.groups.parent.help": [
+    {
+      "type": 0,
+      "value": "⟦Ñéšţ ûñđéŕ å ţöþ-ļéṽéļ ĝŕöûþ (1 ļéṽéļ ɱåẋ) ţö šĥåŕé îţš þööļ çéîļîñĝ åñđ ţîĝĥţéñ šéţţîñĝš ƒöŕ å šûƀ-ţîéŕ.~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "web.admin.access.groups.parent.label": [
+    {
+      "type": 0,
+      "value": "⟦Þåŕéñţ åççéšš ĝŕöûþ~~~~~~~~⟧"
+    }
+  ],
+  "web.admin.access.groups.parent.lockedDefault": [
+    {
+      "type": 0,
+      "value": "⟦Ţĥé šéŕṽéŕ đéƒåûļţ ĝŕöûþ ɱûšţ šţåý ţöþ-ļéṽéļ.~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "web.admin.access.groups.parent.lockedHasChildren": [
+    {
+      "type": 0,
+      "value": "⟦Ĝŕöûþš ţĥåţ ĥåṽé šûƀ-ĝŕöûþš çåññöţ ƀé ñéšţéđ ûñđéŕ åñöţĥéŕ þåŕéñţ.~~~~~~~~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "web.admin.access.groups.parent.none": [
+    {
+      "type": 0,
+      "value": "⟦Ñöñé (ţöþ-ļéṽéļ ĝŕöûþ)~~~~~~~~~⟧"
+    }
+  ],
   "web.admin.access.groups.permissions.allowAll": [
     {
       "type": 0,
@@ -6273,10 +6517,82 @@
       "value": "⟦Ṁéɱƀéŕš ɱåý þļåý îţéɱš ţĥåţ ñééđ åûđîö çöñṽéŕšîöñ ŵîţĥöûţ ṽîđéö éñçöđîñĝ.~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~⟧"
     }
   ],
+  "web.admin.access.groups.streams.evictPausedFirst": [
+    {
+      "type": 0,
+      "value": "⟦Éṽîçţ þåûšéđ šţŕéåɱš ƒîŕšţ~~~~~~~~~~~⟧"
+    }
+  ],
+  "web.admin.access.groups.streams.evictPausedFirstDescription": [
+    {
+      "type": 0,
+      "value": "⟦Åɱöñĝ ļöŵéšţ-þŕîöŕîţý åçţîṽé šţŕéåɱš, šţöþ þåûšéđ öñéš ƀéƒöŕé åçţîṽéļý þļåýîñĝ öñéš.~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "web.admin.access.groups.streams.evictionLongestRemaining": [
+    {
+      "type": 0,
+      "value": "⟦Éṽîçţ ļöŵéšţ þŕîöŕîţý (ļöñĝéšţ ţîɱé ŕéɱåîñîñĝ)~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "web.admin.access.groups.streams.evictionNewestStarted": [
+    {
+      "type": 0,
+      "value": "⟦Éṽîçţ ļöŵéšţ þŕîöŕîţý (ɱöšţ ŕéçéñţļý šţåŕţéđ)~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "web.admin.access.groups.streams.evictionNone": [
+    {
+      "type": 0,
+      "value": "⟦Ɓļöçķ ñéŵ šţŕéåɱ (éṽîçţîöñ öƒƒ)~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "web.admin.access.groups.streams.evictionOldestStarted": [
+    {
+      "type": 0,
+      "value": "⟦Éṽîçţ ļöŵéšţ þŕîöŕîţý (öļđéšţ ŕûññîñĝ)~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "web.admin.access.groups.streams.evictionPolicy": [
+    {
+      "type": 0,
+      "value": "⟦Ŵĥéñ ĝŕöûþ þööļ îš ƒûļļ~~~~~~~~~~⟧"
+    }
+  ],
+  "web.admin.access.groups.streams.evictionShortestRemaining": [
+    {
+      "type": 0,
+      "value": "⟦Éṽîçţ ļöŵéšţ þŕîöŕîţý (šĥöŕţéšţ ţîɱé ŕéɱåîñîñĝ)~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "web.admin.access.groups.streams.groupMax": [
+    {
+      "type": 0,
+      "value": "⟦Ĝŕöûþ ɱåẋ šţŕéåɱš~~~~~~~⟧"
+    }
+  ],
+  "web.admin.access.groups.streams.groupMaxTranscodes": [
+    {
+      "type": 0,
+      "value": "⟦Ĝŕöûþ ɱåẋ ţŕåñšçöđéš~~~~~~~~⟧"
+    }
+  ],
+  "web.admin.access.groups.streams.groupPoolHelp": [
+    {
+      "type": 0,
+      "value": "⟦Šĥåŕéđ çöñçûŕŕéñţ çåþ åçŕöšš åļļ ɱéɱƀéŕš îñ ţĥîš ĝŕöûþ çöɱƀîñéđ. Ɓöţĥ þéŕ-åççöûñţ åñđ ĝŕöûþ ļîɱîţš åþþļý.~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
   "web.admin.access.groups.streams.heading": [
     {
       "type": 0,
       "value": "⟦Çöñçûŕŕéñţ šţŕéåɱš~~~~~~~~⟧"
+    }
+  ],
+  "web.admin.access.groups.streams.matchGroupLimit": [
+    {
+      "type": 0,
+      "value": "⟦Ṁåţçĥ ĝŕöûþ ļîɱîţ~~~~~~~⟧"
     }
   ],
   "web.admin.access.groups.streams.max": [
@@ -6285,10 +6601,626 @@
       "value": "⟦Ṁåẋ šţŕéåɱš~~~~~⟧"
     }
   ],
+  "web.admin.access.groups.streams.maxExceedsGroup": [
+    {
+      "type": 0,
+      "value": "⟦Ṁåẋ šţŕéåɱš ("
+    },
+    {
+      "type": 1,
+      "value": "max"
+    },
+    {
+      "type": 0,
+      "value": ") çåññöţ éẋçééđ Ĝŕöûþ ɱåẋ šţŕéåɱš ("
+    },
+    {
+      "type": 1,
+      "value": "group"
+    },
+    {
+      "type": 0,
+      "value": ").~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
   "web.admin.access.groups.streams.maxTranscodes": [
     {
       "type": 0,
       "value": "⟦Ṁåẋ ţŕåñšçöđéš~~~~~~⟧"
+    }
+  ],
+  "web.admin.access.groups.streams.maxTranscodesExceedsGroup": [
+    {
+      "type": 0,
+      "value": "⟦Ṁåẋ ţŕåñšçöđéš ("
+    },
+    {
+      "type": 1,
+      "value": "max"
+    },
+    {
+      "type": 0,
+      "value": ") çåññöţ éẋçééđ Ĝŕöûþ ɱåẋ ţŕåñšçöđéš ("
+    },
+    {
+      "type": 1,
+      "value": "group"
+    },
+    {
+      "type": 0,
+      "value": ").~~~~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "web.admin.access.groups.streams.perAccountHelp": [
+    {
+      "type": 0,
+      "value": "⟦Đéƒåûļţ ļîɱîţ ƒöŕ éåçĥ ɱéɱƀéŕ åççöûñţ îñđîṽîđûåļļý, ûñļéšš öṽéŕŕîđđéñ öñ ţĥåţ åççöûñţ.~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "web.admin.access.groups.streams.priority": [
+    {
+      "type": 0,
+      "value": "⟦Đéƒåûļţ šţŕéåɱ þŕîöŕîţý~~~~~~~~~~⟧"
+    }
+  ],
+  "web.admin.access.groups.streams.priorityHelp": [
+    {
+      "type": 0,
+      "value": "⟦Ĥîĝĥéŕ þŕîöŕîţý ɱéɱƀéŕš çåñ þŕééɱþţ ļöŵéŕ-þŕîöŕîţý šţŕéåɱš ŵĥéñ þŕîöŕîţý éṽîçţîöñ îš éñåƀļéđ. Îñđîṽîđûåļ åççöûñţš çåñ öṽéŕŕîđé ţĥîš ṽåļûé.~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "web.admin.access.groups.streams.priorityHint": [
+    {
+      "type": 0,
+      "value": "⟦Ĥîĝĥéŕ ŵîñš (é.ĝ. 100, 110)~~~~~~~~~~~⟧"
+    }
+  ],
+  "web.admin.access.groups.streams.simulate": [
+    {
+      "type": 0,
+      "value": "⟦Šîɱûļåţé ļîɱîţš~~~~~~⟧"
+    }
+  ],
+  "web.admin.access.groups.streams.simulator.accountCap": [
+    {
+      "type": 0,
+      "value": "⟦Þéŕ-åççöûñţ çåþ: "
+    },
+    {
+      "type": 1,
+      "value": "streams"
+    },
+    {
+      "type": 0,
+      "value": " šţŕéåɱš · "
+    },
+    {
+      "type": 1,
+      "value": "transcodes"
+    },
+    {
+      "type": 0,
+      "value": " ţŕåñšçöđéš~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "web.admin.access.groups.streams.simulator.activeSummary": [
+    {
+      "type": 0,
+      "value": "⟦Åçţîṽé: "
+    },
+    {
+      "type": 1,
+      "value": "active"
+    },
+    {
+      "type": 0,
+      "value": " ("
+    },
+    {
+      "type": 1,
+      "value": "transcodes"
+    },
+    {
+      "type": 0,
+      "value": " ţŕåñšçöđé)~~~~~~~~~⟧"
+    }
+  ],
+  "web.admin.access.groups.streams.simulator.addDirect": [
+    {
+      "type": 0,
+      "value": "⟦+ Đîŕéçţ~~~~⟧"
+    }
+  ],
+  "web.admin.access.groups.streams.simulator.addTranscode": [
+    {
+      "type": 0,
+      "value": "⟦+ Ţŕåñšçöđé~~~~~⟧"
+    }
+  ],
+  "web.admin.access.groups.streams.simulator.allowedDirect": [
+    {
+      "type": 0,
+      "value": "⟦Åļļöŵéđ: "
+    },
+    {
+      "type": 1,
+      "value": "member"
+    },
+    {
+      "type": 0,
+      "value": " šţåŕţéđ å đîŕéçţ þļåý šţŕéåɱ.~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "web.admin.access.groups.streams.simulator.allowedTranscode": [
+    {
+      "type": 0,
+      "value": "⟦Åļļöŵéđ: "
+    },
+    {
+      "type": 1,
+      "value": "member"
+    },
+    {
+      "type": 0,
+      "value": " šţåŕţéđ å ţŕåñšçöđé šţŕéåɱ.~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "web.admin.access.groups.streams.simulator.deniedGroupStreams": [
+    {
+      "type": 0,
+      "value": "⟦Đéñîéđ (ĝŕöûþ_ɱåẋ_šţŕéåɱš_éẋçééđéđ): ţĥé ĝŕöûþ þööļ îš ƒûļļ ("
+    },
+    {
+      "type": 1,
+      "value": "used"
+    },
+    {
+      "type": 0,
+      "value": "/"
+    },
+    {
+      "type": 1,
+      "value": "cap"
+    },
+    {
+      "type": 0,
+      "value": "), éṽéñ îƒ "
+    },
+    {
+      "type": 1,
+      "value": "member"
+    },
+    {
+      "type": 0,
+      "value": " ĥåš þéŕ-åççöûñţ ŕööɱ ļéƒţ.~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "web.admin.access.groups.streams.simulator.deniedGroupTranscodes": [
+    {
+      "type": 0,
+      "value": "⟦Đéñîéđ ƒöŕ "
+    },
+    {
+      "type": 1,
+      "value": "member"
+    },
+    {
+      "type": 0,
+      "value": ": åççéšš ĝŕöûþ ţŕåñšçöđé þööļ ƒûļļ ("
+    },
+    {
+      "type": 1,
+      "value": "used"
+    },
+    {
+      "type": 0,
+      "value": "/"
+    },
+    {
+      "type": 1,
+      "value": "cap"
+    },
+    {
+      "type": 0,
+      "value": ") — ĝŕöûþ_ɱåẋ_ţŕåñšçöđéš_éẋçééđéđ.~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "web.admin.access.groups.streams.simulator.deniedNoLowerPriority": [
+    {
+      "type": 0,
+      "value": "⟦Đéñîéđ (ĝŕöûþ_ɱåẋ_šţŕéåɱš_éẋçééđéđ): þööļ îš ƒûļļ åñđ ñö åçţîṽé šţŕéåɱ ĥåš šţŕîçţļý ļöŵéŕ þŕîöŕîţý ţĥåñ "
+    },
+    {
+      "type": 1,
+      "value": "member"
+    },
+    {
+      "type": 0,
+      "value": " ("
+    },
+    {
+      "type": 1,
+      "value": "priority"
+    },
+    {
+      "type": 0,
+      "value": ").~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "web.admin.access.groups.streams.simulator.deniedNoLowerPriorityTranscode": [
+    {
+      "type": 0,
+      "value": "⟦Đéñîéđ (ĝŕöûþ_ɱåẋ_ţŕåñšçöđéš_éẋçééđéđ): ţŕåñšçöđé þööļ îš ƒûļļ åñđ ñö åçţîṽé ţŕåñšçöđé ĥåš šţŕîçţļý ļöŵéŕ þŕîöŕîţý ţĥåñ "
+    },
+    {
+      "type": 1,
+      "value": "member"
+    },
+    {
+      "type": 0,
+      "value": " ("
+    },
+    {
+      "type": 1,
+      "value": "priority"
+    },
+    {
+      "type": 0,
+      "value": ").~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "web.admin.access.groups.streams.simulator.deniedTranscodeDisabled": [
+    {
+      "type": 0,
+      "value": "⟦Đéñîéđ (ţŕåñšçöđîñĝ_đîšåƀļéđ): ṽîđéö ţŕåñšçöđîñĝ îš öƒƒ ƒöŕ ţĥîš ĝŕöûþ, šö "
+    },
+    {
+      "type": 1,
+      "value": "member"
+    },
+    {
+      "type": 0,
+      "value": " çåññöţ šţåŕţ å ţŕåñšçöđé.~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "web.admin.access.groups.streams.simulator.deniedUserStreams": [
+    {
+      "type": 0,
+      "value": "⟦Đéñîéđ (ɱåẋ_šţŕéåɱš_éẋçééđéđ): "
+    },
+    {
+      "type": 1,
+      "value": "member"
+    },
+    {
+      "type": 0,
+      "value": " åļŕéåđý ŕéåçĥéđ ţĥéîŕ þéŕ-åççöûñţ ļîɱîţ ("
+    },
+    {
+      "type": 1,
+      "value": "used"
+    },
+    {
+      "type": 0,
+      "value": "/"
+    },
+    {
+      "type": 1,
+      "value": "cap"
+    },
+    {
+      "type": 0,
+      "value": ").~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "web.admin.access.groups.streams.simulator.deniedUserTranscodes": [
+    {
+      "type": 0,
+      "value": "⟦Đéñîéđ (ɱåẋ_ţŕåñšçöđéš_éẋçééđéđ): "
+    },
+    {
+      "type": 1,
+      "value": "member"
+    },
+    {
+      "type": 0,
+      "value": " åļŕéåđý ŕéåçĥéđ ţĥéîŕ þéŕ-åççöûñţ ţŕåñšçöđé ļîɱîţ ("
+    },
+    {
+      "type": 1,
+      "value": "used"
+    },
+    {
+      "type": 0,
+      "value": "/"
+    },
+    {
+      "type": 1,
+      "value": "cap"
+    },
+    {
+      "type": 0,
+      "value": ").~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "web.admin.access.groups.streams.simulator.description": [
+    {
+      "type": 0,
+      "value": "⟦Ţéšţ ĥöŵ ţĥîš ĝŕöûþ'š þéŕ-åççöûñţ ļîɱîţš åñđ šĥåŕéđ ĝŕöûþ þööļ ŵöŕķ ţöĝéţĥéŕ ŵĥéñ ɱûļţîþļé ɱéɱƀéŕš šţåŕţ šţŕéåɱš åţ ţĥé šåɱé ţîɱé.~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "web.admin.access.groups.streams.simulator.evictedDirect": [
+    {
+      "type": 0,
+      "value": "⟦Þŕééɱþţéđ "
+    },
+    {
+      "type": 1,
+      "value": "victim"
+    },
+    {
+      "type": 0,
+      "value": "'š "
+    },
+    {
+      "type": 1,
+      "value": "stream"
+    },
+    {
+      "type": 0,
+      "value": " (þŕîöŕîţý "
+    },
+    {
+      "type": 1,
+      "value": "victim_priority"
+    },
+    {
+      "type": 0,
+      "value": ") šö "
+    },
+    {
+      "type": 1,
+      "value": "member"
+    },
+    {
+      "type": 0,
+      "value": " (þŕîöŕîţý "
+    },
+    {
+      "type": 1,
+      "value": "member_priority"
+    },
+    {
+      "type": 0,
+      "value": ") çöûļđ šţåŕţ å đîŕéçţ šţŕéåɱ.~~~~~~~~~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "web.admin.access.groups.streams.simulator.evictedTranscode": [
+    {
+      "type": 0,
+      "value": "⟦Þŕééɱþţéđ "
+    },
+    {
+      "type": 1,
+      "value": "victim"
+    },
+    {
+      "type": 0,
+      "value": "'š "
+    },
+    {
+      "type": 1,
+      "value": "stream"
+    },
+    {
+      "type": 0,
+      "value": " (þŕîöŕîţý "
+    },
+    {
+      "type": 1,
+      "value": "victim_priority"
+    },
+    {
+      "type": 0,
+      "value": ") šö "
+    },
+    {
+      "type": 1,
+      "value": "member"
+    },
+    {
+      "type": 0,
+      "value": " (þŕîöŕîţý "
+    },
+    {
+      "type": 1,
+      "value": "member_priority"
+    },
+    {
+      "type": 0,
+      "value": ") çöûļđ šţåŕţ å ţŕåñšçöđé.~~~~~~~~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "web.admin.access.groups.streams.simulator.evictionMode": [
+    {
+      "type": 0,
+      "value": "⟦Þŕîöŕîţý éṽîçţîöñ: "
+    },
+    {
+      "type": 1,
+      "value": "mode"
+    },
+    {
+      "type": 0,
+      "value": "~~~~~~~~⟧"
+    }
+  ],
+  "web.admin.access.groups.streams.simulator.groupStreamsMeter": [
+    {
+      "type": 0,
+      "value": "⟦Ĝŕöûþ åçţîṽé šţŕéåɱš~~~~~~~~⟧"
+    }
+  ],
+  "web.admin.access.groups.streams.simulator.groupTranscodesMeter": [
+    {
+      "type": 0,
+      "value": "⟦Ĝŕöûþ åçţîṽé ṽîđéö ţŕåñšçöđéš~~~~~~~~~~~~⟧"
+    }
+  ],
+  "web.admin.access.groups.streams.simulator.idlePrompt": [
+    {
+      "type": 0,
+      "value": "⟦Šţåŕţ å đîŕéçţ þļåý öŕ ţŕåñšçöđé ƒöŕ åñý šåɱþļé ɱéɱƀéŕ ţö šéé ŵĥéţĥéŕ Šîļö åđɱîţš öŕ đéñîéš îţ.~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "web.admin.access.groups.streams.simulator.parentPoolBanner": [
+    {
+      "type": 0,
+      "value": "⟦Þåŕéñţ þööļ ("
+    },
+    {
+      "type": 1,
+      "value": "parent"
+    },
+    {
+      "type": 0,
+      "value": "): "
+    },
+    {
+      "type": 1,
+      "value": "used"
+    },
+    {
+      "type": 0,
+      "value": " / "
+    },
+    {
+      "type": 1,
+      "value": "cap"
+    },
+    {
+      "type": 0,
+      "value": " šţŕéåɱš · "
+    },
+    {
+      "type": 1,
+      "value": "transcodes_used"
+    },
+    {
+      "type": 0,
+      "value": " / "
+    },
+    {
+      "type": 1,
+      "value": "transcodes_cap"
+    },
+    {
+      "type": 0,
+      "value": " ţŕåñšçöđéš~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "web.admin.access.groups.streams.simulator.pausedBadge": [
+    {
+      "type": 0,
+      "value": "⟦Þåûšéđ~~~⟧"
+    }
+  ],
+  "web.admin.access.groups.streams.simulator.priorityAria": [
+    {
+      "type": 0,
+      "value": "⟦Šţŕéåɱ þŕîöŕîţý ƒöŕ "
+    },
+    {
+      "type": 1,
+      "value": "member"
+    },
+    {
+      "type": 0,
+      "value": "~~~~~~~~⟧"
+    }
+  ],
+  "web.admin.access.groups.streams.simulator.priorityLabel": [
+    {
+      "type": 0,
+      "value": "⟦Þŕîöŕîţý~~~~⟧"
+    }
+  ],
+  "web.admin.access.groups.streams.simulator.reset": [
+    {
+      "type": 0,
+      "value": "⟦Šţöþ åļļ~~~~⟧"
+    }
+  ],
+  "web.admin.access.groups.streams.simulator.stop": [
+    {
+      "type": 0,
+      "value": "⟦Šţöþ~~⟧"
+    }
+  ],
+  "web.admin.access.groups.streams.simulator.stopped": [
+    {
+      "type": 0,
+      "value": "⟦Šţöþþéđ 1 šţŕéåɱ ƒöŕ "
+    },
+    {
+      "type": 1,
+      "value": "member"
+    },
+    {
+      "type": 0,
+      "value": ".~~~~~~~~~⟧"
+    }
+  ],
+  "web.admin.access.groups.streams.simulator.streamChipDirect": [
+    {
+      "type": 0,
+      "value": "⟦Đîŕéçţ · "
+    },
+    {
+      "type": 1,
+      "value": "minutes"
+    },
+    {
+      "type": 0,
+      "value": "ɱ ļéƒţ~~~~~~⟧"
+    }
+  ],
+  "web.admin.access.groups.streams.simulator.streamChipTranscode": [
+    {
+      "type": 0,
+      "value": "⟦Ţŕåñšçöđé · "
+    },
+    {
+      "type": 1,
+      "value": "minutes"
+    },
+    {
+      "type": 0,
+      "value": "ɱ ļéƒţ~~~~~~~~⟧"
+    }
+  ],
+  "web.admin.access.groups.streams.simulator.title": [
+    {
+      "type": 0,
+      "value": "⟦Šîɱûļåţé šţŕéåɱ ļîɱîţš~~~~~~~~~⟧"
+    }
+  ],
+  "web.admin.access.groups.streams.simulator.togglePause": [
+    {
+      "type": 0,
+      "value": "⟦Þåûšé~~⟧"
+    }
+  ],
+  "web.admin.access.groups.streams.simulator.toggleResume": [
+    {
+      "type": 0,
+      "value": "⟦Ŕéšûɱé~~~⟧"
+    }
+  ],
+  "web.admin.access.groups.streams.simulator.unlimited": [
+    {
+      "type": 0,
+      "value": "⟦Ûñļîɱîţéđ~~~~⟧"
     }
   ],
   "web.admin.access.groups.streams.videoTranscode": [
@@ -19410,6 +20342,230 @@
             }
           ]
         },
+        "group_max_streams": {
+          "value": [
+            {
+              "type": 0,
+              "value": "šĥåŕéđ ĝŕöûþ šţŕéåɱš åţ öñçé"
+            }
+          ]
+        },
+        "group_max_transcodes": {
+          "value": [
+            {
+              "type": 0,
+              "value": "šĥåŕéđ ĝŕöûþ ţŕåñšçöđéš åţ öñçé"
+            }
+          ]
+        },
+        "parent_group_max_streams": {
+          "value": [
+            {
+              "type": 0,
+              "value": "þåŕéñţ ĝŕöûþ šţŕéåɱš åţ öñçé"
+            }
+          ]
+        },
+        "parent_group_max_transcodes": {
+          "value": [
+            {
+              "type": 0,
+              "value": "þåŕéñţ ĝŕöûþ ţŕåñšçöđéš åţ öñçé"
+            }
+          ]
+        },
+        "stream_priority": {
+          "value": [
+            {
+              "type": 0,
+              "value": "šţŕéåɱ þŕîöŕîţý"
+            }
+          ]
+        },
+        "max_remote_stream_bitrate_kbps": {
+          "value": [
+            {
+              "type": 0,
+              "value": "ŕéɱöţé šţŕéåɱîñĝ ƀîţŕåţé"
+            }
+          ]
+        },
+        "max_local_stream_bitrate_kbps": {
+          "value": [
+            {
+              "type": 0,
+              "value": "ļöçåļ šţŕéåɱîñĝ ƀîţŕåţé"
+            }
+          ]
+        },
+        "max_profiles": {
+          "value": [
+            {
+              "type": 0,
+              "value": "þŕöƒîļéš"
+            }
+          ]
+        },
+        "download_allowed": {
+          "value": [
+            {
+              "type": 0,
+              "value": "đöŵñļöåđš"
+            }
+          ]
+        },
+        "download_transcode_allowed": {
+          "value": [
+            {
+              "type": 0,
+              "value": "çöñṽéŕţéđ đöŵñļöåđš"
+            }
+          ]
+        },
+        "transcode_allowed": {
+          "value": [
+            {
+              "type": 0,
+              "value": "ţŕåñšçöđîñĝ"
+            }
+          ]
+        },
+        "audio_transcode_allowed": {
+          "value": [
+            {
+              "type": 0,
+              "value": "åûđîö ţŕåñšçöđîñĝ"
+            }
+          ]
+        },
+        "requests_allowed": {
+          "value": [
+            {
+              "type": 0,
+              "value": "ŕéǫûéšţš"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 0,
+              "value": "þéŕɱîššîöñš"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": 0,
+      "value": " ţĥåñ ţĥé ƀåçķûþ đîđ ("
+    },
+    {
+      "type": 1,
+      "value": "here"
+    },
+    {
+      "type": 0,
+      "value": " ĥéŕé, "
+    },
+    {
+      "type": 1,
+      "value": "backup"
+    },
+    {
+      "type": 0,
+      "value": " îñ ţĥé ƀåçķûþ).~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "web.admin.backups.restore.policy.group": [
+    {
+      "type": 0,
+      "value": "⟦Ţĥîš šéŕṽéŕ'š "
+    },
+    {
+      "type": 1,
+      "value": "group"
+    },
+    {
+      "type": 0,
+      "value": " ĝŕöûþ åļļöŵš ɱöŕé "
+    },
+    {
+      "type": 5,
+      "value": "field",
+      "options": {
+        "library_ids": {
+          "value": [
+            {
+              "type": 0,
+              "value": "ļîƀŕåŕîéš"
+            }
+          ]
+        },
+        "max_playback_quality": {
+          "value": [
+            {
+              "type": 0,
+              "value": "þļåýƀåçķ ǫûåļîţý"
+            }
+          ]
+        },
+        "max_streams": {
+          "value": [
+            {
+              "type": 0,
+              "value": "šţŕéåɱš åţ öñçé"
+            }
+          ]
+        },
+        "max_transcodes": {
+          "value": [
+            {
+              "type": 0,
+              "value": "ţŕåñšçöđéš åţ öñçé"
+            }
+          ]
+        },
+        "group_max_streams": {
+          "value": [
+            {
+              "type": 0,
+              "value": "šĥåŕéđ ĝŕöûþ šţŕéåɱš åţ öñçé"
+            }
+          ]
+        },
+        "group_max_transcodes": {
+          "value": [
+            {
+              "type": 0,
+              "value": "šĥåŕéđ ĝŕöûþ ţŕåñšçöđéš åţ öñçé"
+            }
+          ]
+        },
+        "parent_group_max_streams": {
+          "value": [
+            {
+              "type": 0,
+              "value": "þåŕéñţ ĝŕöûþ šţŕéåɱš åţ öñçé"
+            }
+          ]
+        },
+        "parent_group_max_transcodes": {
+          "value": [
+            {
+              "type": 0,
+              "value": "þåŕéñţ ĝŕöûþ ţŕåñšçöđéš åţ öñçé"
+            }
+          ]
+        },
+        "stream_priority": {
+          "value": [
+            {
+              "type": 0,
+              "value": "šţŕéåɱ þŕîöŕîţý"
+            }
+          ]
+        },
         "max_remote_stream_bitrate_kbps": {
           "value": [
             {
@@ -19503,150 +20659,6 @@
     {
       "type": 0,
       "value": " îñ ţĥé ƀåçķûþ).~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~⟧"
-    }
-  ],
-  "web.admin.backups.restore.policy.group": [
-    {
-      "type": 0,
-      "value": "⟦Ţĥîš šéŕṽéŕ'š "
-    },
-    {
-      "type": 1,
-      "value": "group"
-    },
-    {
-      "type": 0,
-      "value": " ĝŕöûþ åļļöŵš ɱöŕé "
-    },
-    {
-      "type": 5,
-      "value": "field",
-      "options": {
-        "library_ids": {
-          "value": [
-            {
-              "type": 0,
-              "value": "ļîƀŕåŕîéš"
-            }
-          ]
-        },
-        "max_playback_quality": {
-          "value": [
-            {
-              "type": 0,
-              "value": "þļåýƀåçķ ǫûåļîţý"
-            }
-          ]
-        },
-        "max_streams": {
-          "value": [
-            {
-              "type": 0,
-              "value": "šţŕéåɱš åţ öñçé"
-            }
-          ]
-        },
-        "max_transcodes": {
-          "value": [
-            {
-              "type": 0,
-              "value": "ţŕåñšçöđéš åţ öñçé"
-            }
-          ]
-        },
-        "max_remote_stream_bitrate_kbps": {
-          "value": [
-            {
-              "type": 0,
-              "value": "ŕéɱöţé šţŕéåɱîñĝ ƀîţŕåţé"
-            }
-          ]
-        },
-        "max_local_stream_bitrate_kbps": {
-          "value": [
-            {
-              "type": 0,
-              "value": "ļöçåļ šţŕéåɱîñĝ ƀîţŕåţé"
-            }
-          ]
-        },
-        "max_profiles": {
-          "value": [
-            {
-              "type": 0,
-              "value": "þŕöƒîļéš"
-            }
-          ]
-        },
-        "download_allowed": {
-          "value": [
-            {
-              "type": 0,
-              "value": "đöŵñļöåđš"
-            }
-          ]
-        },
-        "download_transcode_allowed": {
-          "value": [
-            {
-              "type": 0,
-              "value": "çöñṽéŕţéđ đöŵñļöåđš"
-            }
-          ]
-        },
-        "transcode_allowed": {
-          "value": [
-            {
-              "type": 0,
-              "value": "ţŕåñšçöđîñĝ"
-            }
-          ]
-        },
-        "audio_transcode_allowed": {
-          "value": [
-            {
-              "type": 0,
-              "value": "åûđîö ţŕåñšçöđîñĝ"
-            }
-          ]
-        },
-        "requests_allowed": {
-          "value": [
-            {
-              "type": 0,
-              "value": "ŕéǫûéšţš"
-            }
-          ]
-        },
-        "other": {
-          "value": [
-            {
-              "type": 0,
-              "value": "þéŕɱîššîöñš"
-            }
-          ]
-        }
-      }
-    },
-    {
-      "type": 0,
-      "value": " ţĥåñ ţĥé ƀåçķûþ đîđ ("
-    },
-    {
-      "type": 1,
-      "value": "here"
-    },
-    {
-      "type": 0,
-      "value": " ĥéŕé, "
-    },
-    {
-      "type": 1,
-      "value": "backup"
-    },
-    {
-      "type": 0,
-      "value": " îñ ţĥé ƀåçķûþ).~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~⟧"
     }
   ],
   "web.admin.backups.restore.progress.chosen": [
@@ -67752,6 +68764,152 @@
       "value": "⟦Þļûĝîñš~~~⟧"
     }
   ],
+  "web.admin.plugins.permissions.approve": [
+    {
+      "type": 0,
+      "value": "⟦Åþþŕöṽé þéŕɱîššîöñš~~~~~~~~⟧"
+    }
+  ],
+  "web.admin.plugins.permissions.approveUpdate": [
+    {
+      "type": 0,
+      "value": "⟦Åþþŕöṽé ûþđåţé þéŕɱîššîöñš~~~~~~~~~~~⟧"
+    }
+  ],
+  "web.admin.plugins.permissions.approved": [
+    {
+      "type": 0,
+      "value": "⟦Åþþŕöṽéđ~~~~⟧"
+    }
+  ],
+  "web.admin.plugins.permissions.changed": [
+    {
+      "type": 0,
+      "value": "⟦Ţĥîš þļûĝîñ’š þéŕɱîššîöñš öŕ ûþđåţé çĥåñĝéđ ŵĥîļé ýöû ŵéŕé ŕéṽîéŵîñĝ ţĥéɱ. Ŕéļöåđ åñđ ŕéṽîéŵ ƀéƒöŕé åþþŕöṽîñĝ åĝåîñ.~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "web.admin.plugins.permissions.description": [
+    {
+      "type": 0,
+      "value": "⟦Åþþŕöṽé ţĥé šéŕṽéŕ åççéšš ţĥîš þļûĝîñ ñééđš. Šîļö ɱåñåĝéš îţš çŕéđéñţîåļš åûţöɱåţîçåļļý. Åççéšš ŕéɱåîñš ţîéđ ţö ţĥé åþþŕöṽîñĝ åđɱîñîšţŕåţöŕ’š åççöûñţ.~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "web.admin.plugins.permissions.enableAfterApproval": [
+    {
+      "type": 0,
+      "value": "⟦Åþþŕöṽé ŕéǫûîŕéđ þéŕɱîššîöñš ƀéƒöŕé éñåƀļîñĝ ţĥîš þļûĝîñ. Åþþŕöṽåļ đöéš ñöţ ţûŕñ ţĥé þļûĝîñ öñ.~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "web.admin.plugins.permissions.loadError": [
+    {
+      "type": 0,
+      "value": "⟦Šîļö çöûļđ ñöţ ļöåđ ţĥîš þļûĝîñ’š þéŕɱîššîöñš.~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "web.admin.plugins.permissions.needsApproval": [
+    {
+      "type": 0,
+      "value": "⟦Ñééđš åþþŕöṽåļ~~~~~~⟧"
+    }
+  ],
+  "web.admin.plugins.permissions.notApproved": [
+    {
+      "type": 0,
+      "value": "⟦Ñöţ åþþŕöṽéđ~~~~~⟧"
+    }
+  ],
+  "web.admin.plugins.permissions.optional": [
+    {
+      "type": 0,
+      "value": "⟦Öþţîöñåļ~~~~⟧"
+    }
+  ],
+  "web.admin.plugins.permissions.reload": [
+    {
+      "type": 0,
+      "value": "⟦Ŕéļöåđ åñđ ŕéṽîéŵ~~~~~~~⟧"
+    }
+  ],
+  "web.admin.plugins.permissions.reloadRequired": [
+    {
+      "type": 0,
+      "value": "⟦Ŕéļöåđ ţĥé þļûĝîñ’š þéŕɱîššîöñš ƀéƒöŕé šåṽîñĝ. Å šţŕöñĝ ÉŢåĝ îš ŕéǫûîŕéđ.~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "web.admin.plugins.permissions.required": [
+    {
+      "type": 0,
+      "value": "⟦Ŕéǫûîŕéđ~~~~⟧"
+    }
+  ],
+  "web.admin.plugins.permissions.revoke": [
+    {
+      "type": 0,
+      "value": "⟦Ŕéṽöķé åççéšš~~~~~~⟧"
+    }
+  ],
+  "web.admin.plugins.permissions.revokeDescription": [
+    {
+      "type": 0,
+      "value": "⟦Ţĥé þļûĝîñ ŵîļļ ļöšé îţš åþþŕöṽéđ šéŕṽéŕ þéŕɱîššîöñš. Åñý åþþŕöṽåļ ƒöŕ å þéñđîñĝ ûþđåţé ŵîļļ åļšö ƀé ŕéɱöṽéđ. Ƒéåţûŕéš ţĥåţ ñééđ ţĥîš åççéšš ŵîļļ šţöþ ŵöŕķîñĝ.~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "web.admin.plugins.permissions.revokeTitle": [
+    {
+      "type": 0,
+      "value": "⟦Ŕéṽöķé ţĥîš þļûĝîñ’š åççéšš?~~~~~~~~~~~~⟧"
+    }
+  ],
+  "web.admin.plugins.permissions.saveError": [
+    {
+      "type": 0,
+      "value": "⟦Šîļö çöûļđ ñöţ šåṽé ţĥîš þļûĝîñ’š þéŕɱîššîöñš.~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "web.admin.plugins.permissions.title": [
+    {
+      "type": 0,
+      "value": "⟦Þéŕɱîššîöñš~~~~~⟧"
+    }
+  ],
+  "web.admin.plugins.permissions.unavailable": [
+    {
+      "type": 0,
+      "value": "⟦Ţĥé åþþŕöṽéđ åççéšš îš ûñåṽåîļåƀļé. Çĥéçķ ţĥåţ ţĥé þļûĝîñ îš éñåƀļéđ åñđ ţĥé åþþŕöṽîñĝ åççöûñţ îš šţîļļ åñ éñåƀļéđ åđɱîñîšţŕåţöŕ, ţĥéñ åþþŕöṽé åĝåîñ îƒ ñééđéđ.~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "web.admin.plugins.permissions.unsupported": [
+    {
+      "type": 0,
+      "value": "⟦Ñöţ šûþþöŕţéđ ƀý ţĥîš šéŕṽéŕ~~~~~~~~~~~~⟧"
+    }
+  ],
+  "web.admin.plugins.permissions.unsupportedRequired": [
+    {
+      "type": 0,
+      "value": "⟦Ţĥîš ṽéŕšîöñ ŕéǫûîŕéš þéŕɱîššîöñš ţĥîš šéŕṽéŕ đöéš ñöţ šûþþöŕţ. Îţ çåññöţ ƀé åþþŕöṽéđ.~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "web.admin.plugins.permissions.updateDescription": [
+    {
+      "type": 0,
+      "value": "⟦Ţĥé îñšţåļļéđ ṽéŕšîöñ ķééþš îţš çûŕŕéñţ åççéšš. Åþþŕöṽåļ åþþļîéš öñļý ŵĥéñ ţĥîš ûþđåţé îš îñšţåļļéđ.~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "web.admin.plugins.permissions.updateTitle": [
+    {
+      "type": 0,
+      "value": "⟦Þéŕɱîššîöñš ƒöŕ ṽéŕšîöñ "
+    },
+    {
+      "type": 1,
+      "value": "version"
+    },
+    {
+      "type": 0,
+      "value": "~~~~~~~~~~⟧"
+    }
+  ],
   "web.admin.plugins.provisioning.applied": [
     {
       "type": 0,
@@ -100712,6 +101870,24 @@
     {
       "type": 0,
       "value": "⟦Šţŕéåɱš ƒŕöɱ öûţšîđé ýöûŕ ñéţŵöŕķ~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "web.admin.users.detail.access.playback.streamPriority": [
+    {
+      "type": 0,
+      "value": "⟦Šţŕéåɱ þŕîöŕîţý~~~~~~⟧"
+    }
+  ],
+  "web.admin.users.detail.access.playback.streamPriorityHint": [
+    {
+      "type": 0,
+      "value": "⟦0 = šţåñđåŕđ; ĥîĝĥéŕ ŵîñš ŵĥéñ šĥåŕéđ þööļ îš ƒûļļ~~~~~~~~~~~~~~~~~~~~⟧"
+    }
+  ],
+  "web.admin.users.detail.access.playback.streamPriorityInvalid": [
+    {
+      "type": 0,
+      "value": "⟦Éñţéŕ 0 öŕ å ŵĥöļé ñûɱƀéŕ~~~~~~~~~~⟧"
     }
   ],
   "web.admin.users.detail.access.playback.streams": [

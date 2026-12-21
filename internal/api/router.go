@@ -3578,6 +3578,7 @@ func newChiRouter(deps Dependencies) chi.Router {
 		}
 		v2PluginHandler.SetPluginTasksChanged(deps.OnPluginTasksChanged)
 		v2deps.AdminPluginInventory = v2PluginHandler
+		v2deps.AdminPluginPermissions = deps.PluginService.PermissionService()
 		v2deps.AdminPluginConfiguration = v2PluginHandler
 		v2deps.AdminPluginLifecycle = v2PluginHandler
 		v2deps.AdminPluginUploads = v2PluginHandler

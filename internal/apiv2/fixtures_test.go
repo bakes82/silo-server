@@ -1821,6 +1821,7 @@ func fixtureCases() []fixtureCase {
 	cases = append(cases, adminSubtitleJobFixtureCases()...)
 	cases = append(cases, unavailableEpisodesFixtureCases()...)
 	cases = append(cases, adminInsightsProblemsPageFixtureCases()...)
+	cases = append(cases, adminPluginPermissionFixtureCases()...)
 	return cases
 }
 
@@ -2350,6 +2351,7 @@ func fixtureDeps() Dependencies {
 	deps.AdminRequests = fixtureAdminRequests()
 	deps.AdminHistoryImports = fixtureAdminHistoryImports()
 	deps.AdminAPIKeys = fixtureAdminAPIKeys()
+	deps.AdminPluginPermissions = &fakePluginPermissions{row: plugins.PluginPermissions{InstallationID: 7, Revision: 1, RequiredScopes: []string{auth.ScopeAdminUsers}, OptionalScopes: []string{auth.ScopeAdminSessionsControl}, Pending: true}}
 	deps.ThemeSongs = &fakeThemeSongs{}
 	deps.UserLibraries = new(fakeUserLibraries)
 	deps.AdminPlaybackSessions = new(fakeAdminPlaybackSessions)

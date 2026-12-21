@@ -111,15 +111,19 @@ const DefaultPublishEventRatePerSec = 100
 // the pluginID is fixed at construction.
 type RuntimeHostServer struct {
 	pluginv1.UnimplementedRuntimeHostServer
+	pluginv1.UnimplementedHostAPICredentialsServer
 	publisher EventPublisher
 	libs      LibraryLister
 	catalog   CatalogPresenceLookup
 	pluginID  string
 	limiter   *rate.Limiter
 
-	installedPlugins InstalledPluginLister
-	configSetter     GlobalConfigSetter
-	installationID   int
+	hostAPICredentials HostAPICredentialSource
+	installationPath   string
+	runtimeGeneration  int64
+	installedPlugins   InstalledPluginLister
+	configSetter       GlobalConfigSetter
+	installationID     int
 
 	hostInfo      HostInfoFunc
 	instanceState InstanceStateStore
@@ -135,6 +139,9 @@ type RuntimeHostServer struct {
 
 // RuntimeHostOptions configures a RuntimeHostServer for one plugin instance.
 type RuntimeHostOptions struct {
+	HostAPICredentials HostAPICredentialSource
+	InstallationPath   string
+	RuntimeGeneration  int64
 	Publisher          EventPublisher
 	Libraries          LibraryLister
 	Catalog            CatalogPresenceLookup
@@ -162,6 +169,9 @@ type RuntimeHostOptions struct {
 // plugin instance.
 func NewRuntimeHostServerWithOptions(opts RuntimeHostOptions) *RuntimeHostServer {
 	s := NewRuntimeHostServerWithRate(opts.Publisher, opts.Libraries, opts.PluginID, opts.EventRatePerSec)
+	s.hostAPICredentials = opts.HostAPICredentials
+	s.installationPath = opts.InstallationPath
+	s.runtimeGeneration = opts.RuntimeGeneration
 	s.catalog = opts.Catalog
 	s.installedPlugins = opts.InstalledPlugins
 	s.configSetter = opts.GlobalConfigSetter

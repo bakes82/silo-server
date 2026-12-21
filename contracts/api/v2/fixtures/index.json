@@ -3107,6 +3107,90 @@
       "body_file": "admin_playback_summary.json"
     },
     {
+      "name": "admin_plugin_permission_approval_guard",
+      "operation_id": "approveAdminPluginPermissions",
+      "scenario": "Grant approval requires an explicit precondition.",
+      "request": {
+        "method": "PUT",
+        "path": "/api/v2/admin/plugins/installations/7/permissions/approval",
+        "headers": {
+          "Authorization": "Bearer tok-admin",
+          "X-Profile-Id": "p-primary"
+        },
+        "body": "{\"target\":\"current\",\"optional_scopes\":[]}"
+      },
+      "expected_status": 428,
+      "response_headers": {
+        "Content-Type": "application/problem+json"
+      },
+      "response_media_type": "application/problem+json",
+      "schema": "#/components/schemas/Problem",
+      "body_file": "admin_plugin_permission_approval_guard.json"
+    },
+    {
+      "name": "admin_plugin_permission_capabilities",
+      "operation_id": "getAdminPluginPermissionCapabilities",
+      "scenario": "An administrator discovers installation permission approval, held updates and supported host scopes.",
+      "request": {
+        "method": "GET",
+        "path": "/api/v2/admin/plugins/permissions/capabilities",
+        "headers": {
+          "Authorization": "Bearer tok-admin",
+          "X-Profile-Id": "p-primary"
+        }
+      },
+      "expected_status": 200,
+      "response_headers": {
+        "Cache-Control": "private, no-cache",
+        "Content-Type": "application/json"
+      },
+      "response_media_type": "application/json",
+      "schema": "#/components/schemas/AdminPluginPermissionCapabilitiesOutputBody",
+      "body_file": "admin_plugin_permission_capabilities.json"
+    },
+    {
+      "name": "admin_plugin_permission_revoke",
+      "operation_id": "revokeAdminPluginPermissions",
+      "scenario": "An administrator can explicitly revoke grants using the wildcard overwrite precondition.",
+      "request": {
+        "method": "DELETE",
+        "path": "/api/v2/admin/plugins/installations/7/permissions/approval",
+        "headers": {
+          "Authorization": "Bearer tok-admin",
+          "If-Match": "*",
+          "X-Profile-Id": "p-primary"
+        }
+      },
+      "expected_status": 204,
+      "response_headers": {
+        "Cache-Control": "no-store"
+      },
+      "response_media_type": null,
+      "schema": null,
+      "body_file": null
+    },
+    {
+      "name": "admin_plugin_permissions",
+      "operation_id": "getAdminPluginPermissions",
+      "scenario": "Requested and approved permissions contain no credential and have a review validator.",
+      "request": {
+        "method": "GET",
+        "path": "/api/v2/admin/plugins/installations/7/permissions",
+        "headers": {
+          "Authorization": "Bearer tok-admin",
+          "X-Profile-Id": "p-primary"
+        }
+      },
+      "expected_status": 200,
+      "response_headers": {
+        "Content-Type": "application/json",
+        "ETag": "\"e410a1909e630625fa31dd40.1d230vt1616p0\""
+      },
+      "response_media_type": "application/json",
+      "schema": "#/components/schemas/AdminPluginPermissions",
+      "body_file": "admin_plugin_permissions.json"
+    },
+    {
       "name": "admin_policy_activate_apply_failed",
       "operation_id": "activateAdminPolicyVersion",
       "scenario": "Activation reports persistence separately from local application; it is not an asynchronous job.",

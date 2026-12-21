@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/Silo-Server/silo-server/internal/auditmutation"
 	"github.com/Silo-Server/silo-server/internal/secret"
 )
 
@@ -305,6 +306,13 @@ func (s *InstallationStore) Create(ctx context.Context, input CreateInstallation
 		return nil, err
 	}
 
+	declaration, err := manifestPermissions(input.Archive.ManifestJSON)
+	if err != nil {
+		return nil, err
+	}
+	if len(declaration.Required) > 0 {
+		input.Enabled = false
+	}
 	updatePolicy := input.UpdatePolicy
 	if updatePolicy == "" {
 		updatePolicy = "auto"
@@ -338,6 +346,9 @@ func (s *InstallationStore) Create(ctx context.Context, input CreateInstallation
 		return nil, fmt.Errorf("creating plugin installation: %w", err)
 	}
 
+	if err := createPermissionGrant(ctx, tx, installation.ID, declaration); err != nil {
+		return nil, err
+	}
 	if err := s.replaceCapabilities(ctx, tx, installation.ID, input.Capabilities); err != nil {
 		return nil, err
 	}
@@ -439,6 +450,9 @@ func (s *InstallationStore) update(ctx context.Context, id int, input UpdateInst
 		return fmt.Errorf("begin update installation transaction: %w", err)
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
+	if err := auditmutation.LockActors(ctx, tx); err != nil {
+		return err
+	}
 	if err := admitPluginInstallationChange(ctx, tx, input.automatic); err != nil {
 		return err
 	}
@@ -467,6 +481,24 @@ func (s *InstallationStore) update(ctx context.Context, id int, input UpdateInst
 		if err := s.guardInstallationUpdate(ctx, tx, installation, input); err != nil {
 			return err
 		}
+	}
+
+	var permissionAudit *auditmutation.Entry
+	held, err := applyPermissionRelease(ctx, tx, id, input, s.cipher, &permissionAudit)
+	if err != nil {
+		return err
+	}
+	if held {
+		if err := tx.Commit(ctx); err != nil {
+			return err
+		}
+		return ErrPermissionsRequired
+	}
+
+	// Same-version repairs may reuse a path. Every activated package must
+	// invalidate broker identities stamped by the previous process.
+	if input.Archive != nil {
+		input.Restart = true
 	}
 
 	// Peers can miss both sides of a disable/enable cycle. Advance the runtime
@@ -517,6 +549,7 @@ func (s *InstallationStore) update(ctx context.Context, id int, input UpdateInst
 	if err := tx.Commit(ctx); err != nil {
 		return fmt.Errorf("commit update installation transaction: %w", err)
 	}
+	auditmutation.CommitMutation(ctx, permissionAudit)
 	return nil
 }
 

@@ -1,0 +1,89 @@
+{
+  "installation_id": "7",
+  "required_scopes": [
+    "admin:users"
+  ],
+  "optional_scopes": [
+    "admin:sessions:control"
+  ],
+  "approved_scopes": [],
+  "unsupported_required_scopes": [],
+  "unsupported_optional_scopes": [],
+  "pending": true,
+  "revision": 1,
+  "approved_by_user_id": null,
+  "approved_at": null,
+  "credential_usable": false,
+  "scope_catalog": [
+    {
+      "name": "admin:sessions:summary:read",
+      "description": "Read live playback summaries without diagnostic details or session control.",
+      "audience": "admin"
+    },
+    {
+      "name": "admin:users",
+      "description": "Manage user accounts: create, list, read, update, and delete users and read their profiles. Cannot create or modify admin accounts.",
+      "audience": "admin"
+    },
+    {
+      "name": "admin:access-groups:read",
+      "description": "Read access groups and their policies.",
+      "audience": "admin"
+    },
+    {
+      "name": "admin:access-groups:subgroups",
+      "description": "Read access groups and create, update, or delete nested child access groups under a parent group. Cannot modify top-level or default groups.",
+      "audience": "admin"
+    },
+    {
+      "name": "admin:users:profiles",
+      "description": "Create, update, and delete household profiles and profile avatars on non-admin user accounts.",
+      "audience": "admin"
+    },
+    {
+      "name": "admin:users:collections",
+      "description": "Read and manage personal collections on non-admin user profiles.",
+      "audience": "admin"
+    },
+    {
+      "name": "admin:users:sections",
+      "description": "Read, preview, replace, and reset home and library section overrides on non-admin user profiles.",
+      "audience": "admin"
+    },
+    {
+      "name": "admin:users:catalog:read",
+      "description": "Browse the catalog and libraries as a specific user profile sees them, filtered by that profile's libraries and ratings.",
+      "audience": "admin"
+    },
+    {
+      "name": "admin:invitations",
+      "description": "List, send, resend, and revoke non-admin user invitations and manage signup invite codes.",
+      "audience": "admin"
+    },
+    {
+      "name": "admin:requests:moderate",
+      "description": "Read media requests and approve, decline, cancel, or retry them. Cannot change request settings or integrations.",
+      "audience": "admin"
+    },
+    {
+      "name": "admin:monitor:read",
+      "description": "Monitor the server read-only: live sessions, playback history, activity stats, accounts, devices, downloads, node and host health, the catalog listing, and media requests. Never exposes filesystem paths, node addresses, storage keys, setting values or credentials.",
+      "audience": "admin"
+    },
+    {
+      "name": "admin:catalog:paths",
+      "description": "Read the catalog listing with each file's path on the server, to mirror the library and match its files. Nothing else.",
+      "audience": "admin"
+    },
+    {
+      "name": "admin:sessions:control",
+      "description": "Pause, resume, stop, message and terminate live playback sessions.",
+      "audience": "admin"
+    },
+    {
+      "name": "admin:overlays",
+      "description": "Manage server-defined custom card overlays, explicit item badges, and uploaded card overlay images.",
+      "audience": "admin"
+    }
+  ]
+}

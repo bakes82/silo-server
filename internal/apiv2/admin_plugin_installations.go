@@ -242,6 +242,7 @@ type AdminPluginProvisionOwnership struct {
 // AdminPluginInstallation is one manageable installation with its redacted
 // configuration and bindings.
 type AdminPluginInstallation struct {
+	PermissionsPending bool                           `json:"permissions_pending,omitempty" doc:"Required host API grants or a candidate update await administrator approval."`
 	EnvManaged         *AdminPluginProvisionOwnership `json:"env_managed,omitempty" doc:"Present when the deployment owns this installation and its package source."`
 	ID                 ID                             `json:"id"`
 	RepositoryID       *ID                            `json:"repository_id,omitempty"`
@@ -428,7 +429,7 @@ func (reg *Registry) adminPluginInstallationOf(v handlers.PluginInstallationView
 	if err != nil {
 		return AdminPluginInstallation{}, err
 	}
-	out := AdminPluginInstallation{ID: IDFromInt(int64(v.ID)), PluginID: v.PluginID, Version: v.Version, InstallPath: v.InstallPath, Enabled: v.Enabled, Kind: v.Kind, UpdatePolicy: v.UpdatePolicy, SourceKind: v.SourceKind, RepositoryName: v.RepositoryName, RepoURL: v.RepoURL, Presentation: adminPluginPresentationOf(v.Presentation), UpdatesPaused: v.UpdatesPaused, Capabilities: caps, GlobalConfigSchema: global, UserConfigSchema: user, Routes: pluginRoutesOf(v.Routes), Assets: pluginAssetsOf(v.Assets), Metadata: NonNilMap(PluginJSONValue(v.Metadata)), GlobalConfigs: make([]AdminPluginConfigValue, 0, len(v.GlobalConfigs)), AuthBindings: make([]AdminPluginAuthBinding, 0, len(v.AuthBindings)), TaskBindings: make([]AdminPluginTaskBinding, 0, len(v.TaskBindings)), Runtime: adminPluginRuntimeOf(v.Runtime), CreatedAt: NewInstant(v.CreatedAt), UpdatedAt: NewInstant(v.UpdatedAt)}
+	out := AdminPluginInstallation{PermissionsPending: v.PermissionsPending, ID: IDFromInt(int64(v.ID)), PluginID: v.PluginID, Version: v.Version, InstallPath: v.InstallPath, Enabled: v.Enabled, Kind: v.Kind, UpdatePolicy: v.UpdatePolicy, SourceKind: v.SourceKind, RepositoryName: v.RepositoryName, RepoURL: v.RepoURL, Presentation: adminPluginPresentationOf(v.Presentation), UpdatesPaused: v.UpdatesPaused, Capabilities: caps, GlobalConfigSchema: global, UserConfigSchema: user, Routes: pluginRoutesOf(v.Routes), Assets: pluginAssetsOf(v.Assets), Metadata: NonNilMap(PluginJSONValue(v.Metadata)), GlobalConfigs: make([]AdminPluginConfigValue, 0, len(v.GlobalConfigs)), AuthBindings: make([]AdminPluginAuthBinding, 0, len(v.AuthBindings)), TaskBindings: make([]AdminPluginTaskBinding, 0, len(v.TaskBindings)), Runtime: adminPluginRuntimeOf(v.Runtime), CreatedAt: NewInstant(v.CreatedAt), UpdatedAt: NewInstant(v.UpdatedAt)}
 	if ownership := v.ProvisionOwnership; ownership.Managed {
 		out.EnvManaged = &AdminPluginProvisionOwnership{
 			VersionPin:    ownership.VersionPin,
