@@ -198,61 +198,75 @@ function PermissionChoices({
       ? p.pending_update!.approved
       : !p.pending && (credentialAvailable || approved.length === 0);
   const scopes = [...declaration.required_scopes, ...declaration.optional_scopes];
+  const groups = new Map<string, string[]>();
+  for (const scope of scopes) {
+    const namespace = scope.split(":").slice(0, 2).join(":");
+    groups.set(namespace, [...(groups.get(namespace) ?? []), scope]);
+  }
   return (
     <div className="space-y-3">
       {scopes.length ? (
-        <ul className="divide-y rounded-xl border">
-          {scopes.map((scope, index) => {
-            const definition = catalog.get(scope);
-            const required = declaration.required_scopes.includes(scope);
-            const inputId = `${id}-${index}`;
-            return (
-              <li key={scope} className="flex items-start gap-3 p-3.5">
-                {!required ? (
-                  <Checkbox
-                    id={inputId}
-                    className="mt-0.5"
-                    checked={optional.includes(scope)}
-                    disabled={disabled || !definition}
-                    onCheckedChange={(checked) =>
-                      setOptional((current) =>
-                        checked === true
-                          ? [...new Set([...current, scope])]
-                          : current.filter((value) => value !== scope),
-                      )
-                    }
-                  />
-                ) : null}
-                <div className="min-w-0 flex-1 space-y-1">
-                  {required ? (
-                    <p className="text-sm font-medium">{definition?.description ?? scope}</p>
-                  ) : (
-                    <label htmlFor={inputId} className="block text-sm font-medium">
-                      {definition?.description ?? scope}
-                    </label>
-                  )}
-                  <code className="text-muted-foreground block text-xs [overflow-wrap:anywhere]">
-                    {scope}
-                  </code>
-                  <div className="text-muted-foreground flex flex-wrap gap-x-3 gap-y-1 text-xs">
-                    <span>
-                      {required
-                        ? t("web.admin.plugins.permissions.required")
-                        : t("web.admin.plugins.permissions.optional")}
-                    </span>
-                    <span>
-                      {!definition
-                        ? t("web.admin.plugins.permissions.unsupported")
-                        : approved.includes(scope)
-                          ? t("web.admin.plugins.permissions.approved")
-                          : t("web.admin.plugins.permissions.notApproved")}
-                    </span>
-                  </div>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
+        <div className="space-y-3">
+          {[...groups].map(([namespace, groupScopes]) => (
+            <section key={namespace} aria-label={namespace} className="rounded-xl border">
+              <h4 className="bg-muted/40 rounded-t-xl border-b px-3.5 py-2 text-xs font-semibold">
+                <code>{namespace}</code>
+              </h4>
+              <ul className="ms-3 divide-y border-s">
+                {groupScopes.map((scope) => {
+                  const definition = catalog.get(scope);
+                  const required = declaration.required_scopes.includes(scope);
+                  const inputId = `${id}-${scope}`;
+                  return (
+                    <li key={scope} className="flex items-start gap-3 p-3.5">
+                      {!required ? (
+                        <Checkbox
+                          id={inputId}
+                          className="mt-0.5"
+                          checked={optional.includes(scope)}
+                          disabled={disabled || !definition}
+                          onCheckedChange={(checked) =>
+                            setOptional((current) =>
+                              checked === true
+                                ? [...new Set([...current, scope])]
+                                : current.filter((value) => value !== scope),
+                            )
+                          }
+                        />
+                      ) : null}
+                      <div className="min-w-0 flex-1 space-y-1">
+                        {required ? (
+                          <p className="text-sm font-medium">{definition?.description ?? scope}</p>
+                        ) : (
+                          <label htmlFor={inputId} className="block text-sm font-medium">
+                            {definition?.description ?? scope}
+                          </label>
+                        )}
+                        <code className="text-muted-foreground block text-xs [overflow-wrap:anywhere]">
+                          {scope}
+                        </code>
+                        <div className="text-muted-foreground flex flex-wrap gap-x-3 gap-y-1 text-xs">
+                          <span>
+                            {required
+                              ? t("web.admin.plugins.permissions.required")
+                              : t("web.admin.plugins.permissions.optional")}
+                          </span>
+                          <span>
+                            {!definition
+                              ? t("web.admin.plugins.permissions.unsupported")
+                              : approved.includes(scope)
+                                ? t("web.admin.plugins.permissions.approved")
+                                : t("web.admin.plugins.permissions.notApproved")}
+                          </span>
+                        </div>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          ))}
+        </div>
       ) : null}
       {unknownRequired ? (
         <p role="alert" className="text-warning text-sm">
