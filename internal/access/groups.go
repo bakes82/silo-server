@@ -173,35 +173,39 @@ func ApplyGroupPolicy(user *models.User, group *GroupPolicy) EffectiveUserPolicy
 		RequestsAllowed:            inheritBool(user.RequestsAllowed, base.RequestsAllowed),
 	}
 	if group != nil {
-		effective.AccessGroupID = group.ID
-		if group.GroupMaxStreams > 0 {
-			effective.GroupMaxStreams = group.GroupMaxStreams
-		}
-		if group.GroupMaxTranscodes > 0 {
-			effective.GroupMaxTranscodes = group.GroupMaxTranscodes
-		}
-		if ep := normalizeGroupEvictionOrNone(group.GroupEvictionPolicy); ep != GroupEvictionNone {
-			effective.GroupEvictionPolicy = ep
-			effective.GroupEvictPausedFirst = group.GroupEvictPausedFirst
-		}
-		if group.ParentGroupID != nil && *group.ParentGroupID > 0 {
-			effective.ParentAccessGroupID = *group.ParentGroupID
-			if group.ParentGroupMaxStreams > 0 {
-				effective.ParentGroupMaxStreams = group.ParentGroupMaxStreams
-			}
-			if group.ParentGroupMaxTranscodes > 0 {
-				effective.ParentGroupMaxTranscodes = group.ParentGroupMaxTranscodes
-			}
-			if pep := normalizeGroupEvictionOrNone(group.ParentGroupEvictionPolicy); pep != GroupEvictionNone {
-				effective.ParentGroupEvictionPolicy = pep
-				effective.ParentGroupEvictPausedFirst = group.ParentGroupEvictPausedFirst
-			}
-		}
+		applyGroupPoolPolicy(&effective, group)
 		if group.AllowedPermissions != nil {
 			effective.Permissions = intersectStrings(user.Permissions, group.AllowedPermissions)
 		}
 	}
 	return effective
+}
+
+func applyGroupPoolPolicy(effective *EffectiveUserPolicy, group *GroupPolicy) {
+	effective.AccessGroupID = group.ID
+	if group.GroupMaxStreams > 0 {
+		effective.GroupMaxStreams = group.GroupMaxStreams
+	}
+	if group.GroupMaxTranscodes > 0 {
+		effective.GroupMaxTranscodes = group.GroupMaxTranscodes
+	}
+	if ep := normalizeGroupEvictionOrNone(group.GroupEvictionPolicy); ep != GroupEvictionNone {
+		effective.GroupEvictionPolicy = ep
+		effective.GroupEvictPausedFirst = group.GroupEvictPausedFirst
+	}
+	if group.ParentGroupID != nil && *group.ParentGroupID > 0 {
+		effective.ParentAccessGroupID = *group.ParentGroupID
+		if group.ParentGroupMaxStreams > 0 {
+			effective.ParentGroupMaxStreams = group.ParentGroupMaxStreams
+		}
+		if group.ParentGroupMaxTranscodes > 0 {
+			effective.ParentGroupMaxTranscodes = group.ParentGroupMaxTranscodes
+		}
+		if pep := normalizeGroupEvictionOrNone(group.ParentGroupEvictionPolicy); pep != GroupEvictionNone {
+			effective.ParentGroupEvictionPolicy = pep
+			effective.ParentGroupEvictPausedFirst = group.ParentGroupEvictPausedFirst
+		}
+	}
 }
 
 func inheritLibraryIDs(userLibraryIDs, groupLibraryIDs []int) []int {
