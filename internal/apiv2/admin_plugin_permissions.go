@@ -28,6 +28,7 @@ type AdminPluginPermissions struct {
 	Revision                  int64                               `json:"revision"`
 	ApprovedByUserID          *ID                                 `json:"approved_by_user_id" nullable:"true"`
 	ApprovedAt                *Instant                            `json:"approved_at" nullable:"true"`
+	CredentialAvailable       *bool                               `json:"credential_available,omitempty" nullable:"false" doc:"The approved credential is valid under an enabled administrator, independent of whether the plugin is enabled."`
 	CredentialUsable          bool                                `json:"credential_usable"`
 	PendingUpdate             *AdminPluginPendingPermissionUpdate `json:"pending_update,omitempty"`
 	ScopeCatalog              []auth.APIKeyScope                  `json:"scope_catalog"`
@@ -99,7 +100,8 @@ func pluginPermissionsOutput(ctx context.Context, row *plugins.PluginPermissions
 		UnsupportedRequiredScopes: nonNilPluginScopes(row.UnsupportedRequiredScopes),
 		UnsupportedOptionalScopes: nonNilPluginScopes(row.UnsupportedOptionalScopes),
 		Pending:                   row.Pending, Revision: row.Revision, CredentialUsable: row.CredentialUsable,
-		ScopeCatalog: pluginPermissionCatalog(),
+		CredentialAvailable: new(row.CredentialAvailable),
+		ScopeCatalog:        pluginPermissionCatalog(),
 	}}
 	if row.ApprovedByUserID != nil {
 		out.Body.ApprovedByUserID = new(ID(strconv.Itoa(*row.ApprovedByUserID)))

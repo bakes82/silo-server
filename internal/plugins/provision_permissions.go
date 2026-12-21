@@ -40,7 +40,7 @@ func (w *ProvisionWriter) stagePermissionProposals(ctx context.Context, staged [
 				continue
 			}
 			checksum := fmt.Sprintf("%x", sha256.Sum256(item.pkg.create.Archive.Bytes))
-			if err := stagePendingPermissionUpdate(ctx, tx, current.ID, r, item.pkg.Version, checksum, d); err != nil {
+			if err := stagePendingPermissionUpdate(ctx, tx, current.ID, r, item.pkg.Version, checksum, item.pkg.create.Archive.DownloadChecksum, d); err != nil {
 				return err
 			}
 		}

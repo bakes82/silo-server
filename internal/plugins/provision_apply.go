@@ -287,6 +287,9 @@ func (w *ProvisionWriter) commit(ctx context.Context, staged []preparedProvision
 			if proposalErr := w.stagePermissionProposals(ctx, staged); proposalErr != nil {
 				return nil, proposalErr
 			}
+			if w.service != nil {
+				w.service.OnLifecycleChange(ctx)
+			}
 		}
 		return nil, err
 	}

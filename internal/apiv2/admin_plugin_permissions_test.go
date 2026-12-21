@@ -33,6 +33,7 @@ func (f *fakePluginPermissions) Approve(_ context.Context, _, _ int, target stri
 	} else {
 		f.row.ApprovedScopes = append(f.row.RequiredScopes, optional...)
 		f.row.CredentialUsable = true
+		f.row.CredentialAvailable = true
 		f.row.Pending = false
 	}
 	return &f.row, nil
@@ -45,6 +46,7 @@ func (f *fakePluginPermissions) Revoke(_ context.Context, _, _ int, check plugin
 	f.row.Revision++
 	f.row.ApprovedScopes = nil
 	f.row.CredentialUsable = false
+	f.row.CredentialAvailable = false
 	return &f.row, nil
 }
 

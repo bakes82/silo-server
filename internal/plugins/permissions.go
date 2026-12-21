@@ -2,14 +2,16 @@ package plugins
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
+	"regexp"
 	"slices"
 	"strconv"
 	"time"
 
+	pluginv1 "github.com/Silo-Server/silo-plugin-sdk/pkg/pluginproto/silo/plugin/v1"
 	"github.com/jackc/pgx/v5"
+	"google.golang.org/protobuf/encoding/protojson"
 
 	"github.com/Silo-Server/silo-server/internal/auditmutation"
 	"github.com/Silo-Server/silo-server/internal/pluginhost"
@@ -60,6 +62,7 @@ type PluginPermissions struct {
 	Revision                  int64                    `json:"revision"`
 	ApprovedByUserID          *int                     `json:"approved_by_user_id"`
 	ApprovedAt                *time.Time               `json:"approved_at"`
+	CredentialAvailable       bool                     `json:"credential_available"`
 	CredentialUsable          bool                     `json:"credential_usable"`
 	PendingUpdate             *PendingPermissionUpdate `json:"pending_update,omitempty"`
 }
@@ -78,11 +81,13 @@ type PermissionService struct {
 	installations *InstallationStore
 	cipher        *secret.Cipher
 	keys          HostAPIKeyIssuer
+	knownScopes   []string
 	onChange      func(context.Context)
 }
 
 func NewPermissionService(store *InstallationStore, cipher *secret.Cipher, keys HostAPIKeyIssuer, onChange func(context.Context)) *PermissionService {
-	p := &PermissionService{installations: store, cipher: cipher, keys: keys, onChange: onChange}
+	// The scope vocabulary belongs to this server build, not mutable grants.
+	p := &PermissionService{installations: store, cipher: cipher, keys: keys, knownScopes: slices.Clone(keys.KnownScopes()), onChange: onChange}
 	return p
 }
 
@@ -147,13 +152,14 @@ func (p *PermissionService) InstallationPermissions(ctx context.Context) (map[in
 
 func (p *PermissionService) view(r *permissionRecord) *PluginPermissions {
 	available := r.keyValid && p.opens(r.InstallationID, r.keyID, r.ciphertext)
+	r.CredentialAvailable = available
 	r.CredentialUsable = available && r.enabled
-	r.UnsupportedRequiredScopes = permissionDifference(r.RequiredScopes, p.keys.KnownScopes())
-	r.UnsupportedOptionalScopes = permissionDifference(r.OptionalScopes, p.keys.KnownScopes())
+	r.UnsupportedRequiredScopes = permissionDifference(r.RequiredScopes, p.knownScopes)
+	r.UnsupportedOptionalScopes = permissionDifference(r.OptionalScopes, p.knownScopes)
 	r.Pending = len(r.UnsupportedRequiredScopes) > 0 || !permissionSubset(r.RequiredScopes, r.ApprovedScopes) || (len(r.RequiredScopes) > 0 && !available)
 	if u := r.PendingUpdate; u != nil {
-		u.UnsupportedRequiredScopes = permissionDifference(u.RequiredScopes, p.keys.KnownScopes())
-		u.UnsupportedOptionalScopes = permissionDifference(u.OptionalScopes, p.keys.KnownScopes())
+		u.UnsupportedRequiredScopes = permissionDifference(u.RequiredScopes, p.knownScopes)
+		u.UnsupportedOptionalScopes = permissionDifference(u.OptionalScopes, p.knownScopes)
 		u.Approved = len(u.UnsupportedRequiredScopes) == 0 && permissionSubset(u.RequiredScopes, u.ApprovedScopes) && (len(u.ApprovedScopes) == 0 || (r.pendingKeyValid && p.opens(r.InstallationID, r.pendingKeyID, r.pendingCiphertext)))
 	}
 	return &r.PluginPermissions
@@ -257,6 +263,11 @@ func (p *PermissionService) change(ctx context.Context, actorID, id int, target 
 	if auditErr != nil {
 		return nil, auditErr
 	}
+	updated, err := readPermissionRecord(ctx, tx, id)
+	if err != nil {
+		return nil, err
+	}
+	result := p.view(updated)
 	if err = tx.Commit(ctx); err != nil {
 		return nil, err
 	}
@@ -267,7 +278,7 @@ func (p *PermissionService) change(ctx context.Context, actorID, id int, target 
 	if p.onChange != nil {
 		p.onChange(ctx)
 	}
-	return p.Permissions(ctx, id)
+	return result, nil
 }
 
 func hostAPIKeyAAD(id int, keyID int64) string {
@@ -302,12 +313,12 @@ func (p *PermissionService) HostAPICredential(ctx context.Context, id int, insta
 	if err != nil {
 		return pluginhost.HostAPICredential{}, err
 	}
-	if !p.view(r).CredentialUsable {
+	if !r.enabled || !r.keyValid || r.keyID == nil || r.ciphertext == nil || p.cipher == nil {
 		return pluginhost.HostAPICredential{}, pluginhost.ErrHostAPINotGranted
 	}
 	token, err := p.cipher.Decrypt(*r.ciphertext, hostAPIKeyAAD(id, *r.keyID))
 	if err != nil {
-		return pluginhost.HostAPICredential{}, err
+		return pluginhost.HostAPICredential{}, pluginhost.ErrHostAPINotGranted
 	}
 	if err = tx.Commit(ctx); err != nil {
 		return pluginhost.HostAPICredential{}, err
@@ -315,22 +326,30 @@ func (p *PermissionService) HostAPICredential(ctx context.Context, id int, insta
 	return pluginhost.HostAPICredential{Token: token, Scopes: r.ApprovedScopes}, nil
 }
 
+// Keep declaration validation consistent with the SDK. Scope names remain an
+// open vocabulary here; approval separately checks this host's known scopes.
+var permissionScopePattern = regexp.MustCompile(`^[a-z][a-z0-9_-]*(?::[a-z][a-z0-9_-]*)+$`)
+
 func manifestPermissions(data []byte) (HostAPIPermissions, error) {
-	var envelope struct {
-		Permissions      HostAPIPermissions  `json:"host_api_permissions"`
-		CamelPermissions *HostAPIPermissions `json:"hostApiPermissions"`
-	}
+	var manifest pluginv1.PluginManifest
 	if len(data) > 0 {
-		if err := json.Unmarshal(data, &envelope); err != nil {
+		// Protobuf decoding rejects repeated fields and both JSON aliases,
+		// instead of silently accepting the last declaration.
+		if err := (protojson.UnmarshalOptions{DiscardUnknown: true}).Unmarshal(data, &manifest); err != nil {
 			return HostAPIPermissions{}, fmt.Errorf("read plugin permission declaration: %w", err)
 		}
 	}
-	if envelope.CamelPermissions != nil {
-		envelope.Permissions = *envelope.CamelPermissions
+	d := manifest.GetHostApiPermissions()
+	seen := make(map[string]bool)
+	for _, scopes := range [][]string{d.GetRequired(), d.GetOptional()} {
+		for _, scope := range scopes {
+			if len(scope) > 128 || !permissionScopePattern.MatchString(scope) || seen[scope] {
+				return HostAPIPermissions{}, fmt.Errorf("invalid or repeated plugin permission %q", scope)
+			}
+			seen[scope] = true
+		}
 	}
-	envelope.Permissions.Required = permissionUnion(envelope.Permissions.Required, nil)
-	envelope.Permissions.Optional = permissionUnion(envelope.Permissions.Optional, nil)
-	return envelope.Permissions, nil
+	return HostAPIPermissions{Required: permissionUnion(d.GetRequired(), nil), Optional: permissionUnion(d.GetOptional(), nil)}, nil
 }
 
 func permissionUnion(a, b []string) []string {
@@ -374,8 +393,15 @@ func (p *PermissionService) selectedScopes(r *permissionRecord, target string, o
 		if !permissionSubset(optional, allowed) {
 			return nil, ErrInvalidPermissionSelection
 		}
-		if !permissionSubset(selected, p.keys.KnownScopes()) {
+		if !permissionSubset(selected, p.knownScopes) {
 			return nil, ErrUnsupportedPermissions
+		}
+		previous := r.ApprovedScopes
+		if target == permissionTargetUpdate {
+			previous = r.PendingUpdate.ApprovedScopes
+		}
+		if len(selected) == 0 && len(previous) == 0 {
+			return nil, ErrInvalidPermissionSelection
 		}
 	}
 	return selected, nil

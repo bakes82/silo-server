@@ -667,6 +667,11 @@ func (s *Service) applyReplacement(ctx context.Context, existing *Installation, 
 	}
 	result, err := prepared.Apply(ctx)
 	if err != nil {
+		if errors.Is(err, ErrPermissionsRequired) {
+			// Apply committed a review proposal while retaining the running
+			// package. Open administrator views must see that durable change.
+			s.OnLifecycleChange(ctx)
+		}
 		return nil, err
 	}
 	s.InvalidateInstallationCache()

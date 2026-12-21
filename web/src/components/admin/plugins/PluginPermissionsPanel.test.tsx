@@ -25,6 +25,7 @@ function makeEditor() {
       pending: true,
       revision: 1,
       credential_usable: false,
+      credential_available: false,
       scope_catalog: [
         {
           name: "admin:users:profiles",
@@ -91,6 +92,7 @@ describe("plugin permission review", () => {
     editor.body.approved_scopes = ["admin:invitations"];
     editor.body.pending = false;
     editor.body.credential_usable = true;
+    editor.body.credential_available = true;
     editor.body.pending_update.approved = true;
     render(<PluginPermissionsPanel installationId={7} />);
     fireEvent.click(screen.getAllByRole("checkbox", { name: "Manage invitations" })[0]!);
@@ -132,5 +134,40 @@ describe("plugin permission review", () => {
       within(screen.getByRole("alertdialog")).getByRole("button", { name: "Revoke access" }),
     );
     expect(mutate).toHaveBeenCalledExactlyOnceWith({ editor });
+  });
+  it("treats approval on a disabled plugin as complete", () => {
+    editor.body.credential_available = true;
+    editor.body.approved_scopes = ["admin:users:profiles"];
+    editor.body.pending = false;
+    render(<PluginPermissionsPanel installationId={7} />);
+    expect(screen.getByRole("button", { name: "Approve permissions" })).toBeDisabled();
+    expect(screen.queryByText(/approved access is unavailable/i)).not.toBeInTheDocument();
+  });
+  it("shows only the update action when the active package requests no permissions", () => {
+    editor.body.required_scopes = [];
+    editor.body.optional_scopes = [];
+    editor.body.pending = false;
+    render(<PluginPermissionsPanel installationId={7} />);
+    expect(screen.queryByRole("button", { name: "Approve permissions" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Approve update permissions" })).toBeEnabled();
+  });
+  it("allows revoking candidate consent after its approving administrator becomes invalid", () => {
+    editor.body.pending_update.approved_scopes = ["admin:users:profiles", "admin:sessions:control"];
+    editor.body.pending_update.approved = false;
+    render(<PluginPermissionsPanel installationId={7} />);
+    fireEvent.click(screen.getByRole("button", { name: "Revoke access" }));
+    fireEvent.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", { name: "Revoke access" }),
+    );
+    expect(mutate).toHaveBeenCalledExactlyOnceWith({ editor });
+  });
+
+  it("allows repairing invalid optional-only consent even while disabled", () => {
+    editor.body.required_scopes = [];
+    editor.body.approved_scopes = ["admin:invitations"];
+    editor.body.pending = false;
+    render(<PluginPermissionsPanel installationId={7} />);
+    expect(screen.getByRole("button", { name: "Approve permissions" })).toBeEnabled();
+    expect(screen.getByText(/approved access is unavailable/i)).toBeInTheDocument();
   });
 });

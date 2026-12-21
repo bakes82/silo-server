@@ -181,7 +181,7 @@ func (p *PreparedProvisionPackage) stageBinary(ctx context.Context, binary *down
 		Enabled:      true,
 		Capabilities: capabilities,
 		Signature:    binary.signature,
-		Archive:      ArchiveInput{ManifestJSON: binary.manifestJSON, Checksum: binary.checksum, Bytes: archiveBytes},
+		Archive:      ArchiveInput{ManifestJSON: binary.manifestJSON, Checksum: binary.checksum, Bytes: archiveBytes, DownloadChecksum: binary.checksum},
 	}
 	return nil
 }

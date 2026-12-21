@@ -40,7 +40,7 @@ func (s *scopeCatalogStore) DeleteByAdmin(context.Context, int64) error { return
 func (s *scopeCatalogStore) UpdateTier(context.Context, int64, string) error {
 	return nil
 }
-func (s *scopeCatalogStore) GetMetadataByID(context.Context, int64) (*models.APIKeyMetadata, error) {
+func (s *scopeCatalogStore) GetManagementMetadataByID(context.Context, int64) (*models.APIKeyMetadata, error) {
 	return nil, auth.ErrAPIKeyNotFound
 }
 func (s *scopeCatalogStore) ListAllPage(context.Context, *auth.APIKeyPageKey, int) ([]*models.APIKeyMetadataWithUser, bool, error) {

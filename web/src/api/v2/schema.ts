@@ -26931,6 +26931,8 @@ export interface components {
        */
       approved_by_user_id: string | null;
       approved_scopes: string[];
+      /** @description The approved credential is valid under an enabled administrator, independent of whether the plugin is enabled. */
+      credential_available?: boolean;
       credential_usable: boolean;
       /**
        * @description Opaque identifier

@@ -44,7 +44,7 @@ func (s *fakeAPIKeyStore) UpdateTier(context.Context, int64, string) error {
 	return nil
 }
 
-func (s *fakeAPIKeyStore) GetMetadataByID(context.Context, int64) (*models.APIKeyMetadata, error) {
+func (s *fakeAPIKeyStore) GetManagementMetadataByID(context.Context, int64) (*models.APIKeyMetadata, error) {
 	return nil, auth.ErrAPIKeyNotFound
 }
 func (s *fakeAPIKeyStore) ListAllPage(context.Context, *auth.APIKeyPageKey, int) ([]*models.APIKeyMetadataWithUser, bool, error) {

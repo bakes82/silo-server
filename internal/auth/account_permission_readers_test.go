@@ -56,9 +56,7 @@ const (
 // account.
 var accountPermissionReaders = map[string]string{
 	// These inspect plugin grants, not account permissions. Only admin operations approve them.
-	"internal/plugins/permissions.go:change":                                    adminView,
-	"internal/plugins/permissions.go:manifestPermissions":                       declaration,
-	"internal/api/handlers/plugins.go:buildInstallationResponse":                adminView,
+	"internal/api/handlers/plugins.go:installationPermission":                   adminView,
 	"internal/apiv2/admin_plugin_permissions.go:registerAdminPluginPermissions": adminView,
 	// The ABS admin endpoint compares the target account's current ABS flags.
 	"internal/audiobooks/abs/users_handler.go:permissionChanges": adminView,

@@ -64,9 +64,15 @@ func (r *APIKeyRepository) GetMetadataByID(ctx context.Context, id int64) (*mode
 	return scanAPIKeyMetadata(r.pool.QueryRow(ctx, `SELECT `+apiKeyMetadataColumns+` FROM api_keys ak WHERE ak.id=$1 AND `+pluginAPIKeyActive("ak"), id))
 }
 
+// GetManagementMetadataByID excludes plugin credentials from account key management.
+// Authentication and socket authority checks use GetMetadataByID instead.
+func (r *APIKeyRepository) GetManagementMetadataByID(ctx context.Context, id int64) (*models.APIKeyMetadata, error) {
+	return scanAPIKeyMetadata(r.pool.QueryRow(ctx, `SELECT `+apiKeyMetadataColumns+` FROM api_keys ak WHERE ak.id=$1 AND ak.plugin_installation_id IS NULL`, id))
+}
+
 // ListByUser omits the full key in SQL as well as in its return type.
 func (r *APIKeyRepository) ListByUser(ctx context.Context, userID int) ([]*models.APIKeyMetadataWithUsage, error) {
-	rows, err := r.pool.Query(ctx, `SELECT `+apiKeyMetadataColumns+`,ak.last_used_at FROM api_keys ak WHERE ak.user_id=$1 ORDER BY ak.created_at DESC,ak.id DESC`, userID)
+	rows, err := r.pool.Query(ctx, `SELECT `+apiKeyMetadataColumns+`,ak.last_used_at FROM api_keys ak WHERE ak.user_id=$1 AND ak.plugin_installation_id IS NULL ORDER BY ak.created_at DESC,ak.id DESC`, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -85,7 +91,7 @@ func (r *APIKeyRepository) ListByUserAdmin(ctx context.Context, userID int) ([]*
 	return r.ListByUser(ctx, userID)
 }
 func (r *APIKeyRepository) ListAll(ctx context.Context) ([]*models.APIKeyMetadataWithUser, error) {
-	rows, err := r.pool.Query(ctx, `SELECT `+apiKeyMetadataColumns+`,ak.last_used_at,COALESCE(u.username,'') FROM api_keys ak JOIN users u ON u.id=ak.user_id ORDER BY ak.created_at DESC,ak.id DESC`)
+	rows, err := r.pool.Query(ctx, `SELECT `+apiKeyMetadataColumns+`,ak.last_used_at,COALESCE(u.username,'') FROM api_keys ak JOIN users u ON u.id=ak.user_id WHERE ak.plugin_installation_id IS NULL ORDER BY ak.created_at DESC,ak.id DESC`)
 	if err != nil {
 		return nil, err
 	}
@@ -114,7 +120,7 @@ func (r *APIKeyRepository) ListAllPage(ctx context.Context, after *APIKeyPageKey
 		stamp = &after.CreatedAt
 		id = after.ID
 	}
-	rows, err := r.pool.Query(ctx, `SELECT `+apiKeyMetadataColumns+`,ak.last_used_at,COALESCE(u.username,'') FROM api_keys ak JOIN users u ON u.id=ak.user_id WHERE ($1::timestamptz IS NULL OR (ak.created_at,ak.id)<($1,$2)) ORDER BY ak.created_at DESC,ak.id DESC LIMIT $3`, stamp, id, limit+1)
+	rows, err := r.pool.Query(ctx, `SELECT `+apiKeyMetadataColumns+`,ak.last_used_at,COALESCE(u.username,'') FROM api_keys ak JOIN users u ON u.id=ak.user_id WHERE ak.plugin_installation_id IS NULL AND ($1::timestamptz IS NULL OR (ak.created_at,ak.id)<($1,$2)) ORDER BY ak.created_at DESC,ak.id DESC LIMIT $3`, stamp, id, limit+1)
 	if err != nil {
 		return nil, false, err
 	}
@@ -131,7 +137,7 @@ func (r *APIKeyRepository) ListAllPage(ctx context.Context, after *APIKeyPageKey
 }
 
 func lockAPIKeyMetadata(ctx context.Context, tx pgx.Tx, id int64, guard APIKeyPrecondition) (*models.APIKeyMetadata, error) {
-	current, err := scanAPIKeyMetadata(tx.QueryRow(ctx, `SELECT `+apiKeyMetadataColumns+` FROM api_keys ak WHERE ak.id=$1 FOR UPDATE`, id))
+	current, err := scanAPIKeyMetadata(tx.QueryRow(ctx, `SELECT `+apiKeyMetadataColumns+` FROM api_keys ak WHERE ak.id=$1 AND ak.plugin_installation_id IS NULL FOR UPDATE`, id))
 	if err != nil {
 		return nil, err
 	}
@@ -250,7 +256,7 @@ func (r *APIKeyRepository) ListByUserProfilePage(ctx context.Context, userID int
 		stamp = &after.CreatedAt
 		id = after.ID
 	}
-	rows, err := r.pool.Query(ctx, `SELECT `+apiKeyMetadataColumns+`,ak.last_used_at,COALESCE(u.username,'') FROM api_keys ak JOIN users u ON u.id=ak.user_id WHERE ak.user_id=$1 AND ($5='' OR ak.profile_id=$5) AND ($2::timestamptz IS NULL OR (ak.created_at,ak.id)<($2,$3)) ORDER BY ak.created_at DESC,ak.id DESC LIMIT $4`, userID, stamp, id, limit+1, profileID)
+	rows, err := r.pool.Query(ctx, `SELECT `+apiKeyMetadataColumns+`,ak.last_used_at,COALESCE(u.username,'') FROM api_keys ak JOIN users u ON u.id=ak.user_id WHERE ak.user_id=$1 AND ak.plugin_installation_id IS NULL AND ($5='' OR ak.profile_id=$5) AND ($2::timestamptz IS NULL OR (ak.created_at,ak.id)<($2,$3)) ORDER BY ak.created_at DESC,ak.id DESC LIMIT $4`, userID, stamp, id, limit+1, profileID)
 	if err != nil {
 		return nil, false, err
 	}

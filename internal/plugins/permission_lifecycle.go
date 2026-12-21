@@ -14,7 +14,7 @@ import (
 )
 
 func createPermissionGrant(ctx context.Context, tx pgx.Tx, id int, d HostAPIPermissions) error {
-	_, err := tx.Exec(ctx, `INSERT INTO plugin_permission_grants(plugin_installation_id,required_scopes,optional_scopes) VALUES($1,$2,$3)`, id, d.Required, d.Optional)
+	_, err := tx.Exec(ctx, `INSERT INTO plugin_permission_grants(plugin_installation_id,required_scopes,optional_scopes,revision) VALUES($1,$2,$3,2)`, id, d.Required, d.Optional)
 	return err
 }
 
@@ -57,10 +57,7 @@ func applyPermissionRelease(ctx context.Context, tx pgx.Tx, id int, input Update
 		activeApproved = permissionIntersection(r.PendingUpdate.ApprovedScopes, requested)
 	}
 	if !permissionSubset(d.Required, activeApproved) {
-		if r.PendingUpdate != nil && r.PendingUpdate.Checksum == candidateChecksum && r.PendingUpdate.Version == version {
-			return true, nil
-		}
-		return true, stagePendingPermissionUpdate(ctx, tx, id, r, version, candidateChecksum, d)
+		return true, stagePendingPermissionUpdate(ctx, tx, id, r, version, candidateChecksum, input.Archive.DownloadChecksum, d)
 	}
 	keyID, ciphertext := r.keyID, r.ciphertext
 	if usePending {
@@ -74,7 +71,7 @@ func applyPermissionRelease(ctx context.Context, tx pgx.Tx, id int, input Update
 		ciphertext = nil
 	}
 	_, err = tx.Exec(ctx, `UPDATE plugin_permission_grants SET required_scopes=$2,optional_scopes=$3,approved_scopes=$4,api_key_id=$5,api_key_ciphertext=$6,
-	 pending_version='',pending_checksum='',pending_required_scopes='{}',pending_optional_scopes='{}',pending_approved_scopes='{}',pending_api_key_id=NULL,pending_api_key_ciphertext=NULL,revision=revision+1
+	 pending_version='',pending_checksum='',pending_download_checksum='',pending_required_scopes='{}',pending_optional_scopes='{}',pending_approved_scopes='{}',pending_api_key_id=NULL,pending_api_key_ciphertext=NULL,revision=revision+1
 	 WHERE plugin_installation_id=$1`, id, d.Required, d.Optional, activeApproved, keyID, ciphertext)
 	if err != nil {
 		return false, err
@@ -94,12 +91,15 @@ func applyPermissionRelease(ctx context.Context, tx pgx.Tx, id int, input Update
 }
 
 // stagePendingPermissionUpdate never changes the running release or its grants.
-func stagePendingPermissionUpdate(ctx context.Context, tx pgx.Tx, id int, r *permissionRecord, version, checksum string, d HostAPIPermissions) error {
+func stagePendingPermissionUpdate(ctx context.Context, tx pgx.Tx, id int, r *permissionRecord, version, checksum, downloadChecksum string, d HostAPIPermissions) error {
 	if r.PendingUpdate != nil && r.PendingUpdate.Checksum == checksum && r.PendingUpdate.Version == version {
-		return nil
+		// Backfill the digest after an upgrade without changing approval of
+		// the already-reviewed archive.
+		_, err := tx.Exec(ctx, `UPDATE plugin_permission_grants SET pending_download_checksum=$2 WHERE plugin_installation_id=$1 AND pending_download_checksum<>$2`, id, downloadChecksum)
+		return err
 	}
 	_, err := tx.Exec(ctx, `UPDATE plugin_permission_grants SET pending_version=$2,pending_checksum=$3,pending_required_scopes=$4,pending_optional_scopes=$5,
-	pending_approved_scopes='{}',pending_api_key_id=NULL,pending_api_key_ciphertext=NULL,revision=revision+1 WHERE plugin_installation_id=$1`, id, version, checksum, d.Required, d.Optional)
+	pending_approved_scopes='{}',pending_api_key_id=NULL,pending_api_key_ciphertext=NULL,pending_download_checksum=$6,revision=revision+1 WHERE plugin_installation_id=$1`, id, version, checksum, d.Required, d.Optional, downloadChecksum)
 	if err == nil && r.pendingKeyID != nil {
 		_, err = tx.Exec(ctx, `DELETE FROM api_keys WHERE id=$1`, *r.pendingKeyID)
 	}

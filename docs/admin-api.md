@@ -4156,6 +4156,36 @@ plugin service or stores are not wired. The web plugins page and admin sidebar r
 routes under captured profile authority and drain pages with a bounded loop; a stale
 authority or a duplicated identifier fails the read rather than merging pages.
 
+### Plugin host API permissions
+
+`GET /api/v2/admin/plugins/permissions/capabilities` discovers manifest permission
+approval, guarded writes, held updates, and the administrator scope catalog.
+`GET /api/v2/admin/plugins/installations/{id}/permissions` returns requested and
+approved scopes, unsupported declarations, approval attribution, and any pending
+update's version and archive checksum. `credential_available` reports whether the
+approved credential remains valid under an enabled administrator, independently
+of installation enablement. `credential_usable` additionally requires the plugin
+to be enabled. A disabled but approved installation therefore needs enabling,
+not another approval.
+
+`PUT /api/v2/admin/plugins/installations/{id}/permissions/approval` accepts
+`target: "current" | "update"` and `optional_scopes`. Required scopes are included
+automatically; unsupported required scopes block approval. `DELETE` on the same
+route revokes both current and pending consent. Both mutations require the exact
+strong `If-Match` validator from the reviewed representation and must not be
+replayed automatically after a lost response. Approval returns the transaction's
+committed permission snapshot; revocation returns 204. An empty approval without
+prior consent is rejected, while deselecting all previously approved optional
+scopes remains supported.
+
+Pending update approval does not activate its package or expand the running
+package's access. Activation must match the reviewed version and archive checksum.
+An automatic update waiting for approval is exposed through `available_version`,
+without an update failure. Managed plugin credentials are excluded from personal
+and administrator API-key management; the permission routes own their lifecycle.
+See [plugin permissions](architecture/plugin-permissions.md) for credential
+binding, revocation, and restore behavior.
+
 ### Plugin installation lifecycle and archive uploads
 
 `POST /api/v2/admin/plugins/installations` installs a plugin from either a catalog target

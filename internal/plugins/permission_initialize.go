@@ -59,7 +59,9 @@ func (s *InstallationStore) initializePermissionGrant(ctx context.Context, id in
 		if err = createPermissionGrant(ctx, tx, id, d); err != nil {
 			return err
 		}
-	} else if len(d.Required) > 0 || len(d.Optional) > 0 {
+	} else {
+		// Revision one is the migration's uninspected placeholder. Mark even
+		// empty or malformed declarations inspected so startup does this once.
 		if _, err = tx.Exec(ctx, `UPDATE plugin_permission_grants SET required_scopes=$2,optional_scopes=$3,revision=revision+1 WHERE plugin_installation_id=$1`, id, d.Required, d.Optional); err != nil {
 			return err
 		}

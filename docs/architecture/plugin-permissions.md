@@ -28,18 +28,27 @@ the installation ID, installed package path, and runtime generation on that
 broker connection. Credential retrieval holds a share lock on the installation
 while reading its grant, so a process from an earlier package cannot fetch the
 replacement's credential during activation. Configuration test processes retain
-separate temporary process IDs, but the host binds their credential access to the
-installed package's ID, path, and runtime generation. They can use only that
-enabled installation's current approved grant; unbound or stale processes receive
-no credential. The host supplies the API listener's loopback URL.
+separate temporary process IDs. Only tests whose settings match the saved
+configuration (including declared form defaults) receive the installed package's
+ID, path, and runtime generation for credential access. Changing any setting,
+typing a secret, or explicitly clearing one leaves the test unbound, following
+the same saved-settings boundary as stored configuration secrets. This rule also
+applies when the plugin declares no secret fields. Bound tests can use only that
+enabled installation's current approved grant; disabled installations and unbound
+or stale processes receive no credential. The host supplies the API listener's
+loopback URL.
 
 Every API key authentication checks the durable active grant and installation
 enablement. API-key metadata reads used by socket authority checks apply the same
 restriction. Cached tokens therefore stop working across API instances on disable,
 revocation, or activation of a newly approved credential without depending on
-lifecycle event delivery. Updates that retain the credential enforce its current,
-possibly reduced scopes. Existing
-account role, object policy, and delegated-actor checks still apply. Native API
+lifecycle event delivery. Plugins must resolve credentials through the SDK broker
+for each request, rather than retaining a bearer token for the process lifetime.
+Changing current approval intentionally leaves the installed process running and
+allows it to retrieve its newly approved scopes. Runtime generation fences
+package replacements, not changes in consent. Updates that retain the credential
+enforce its current, possibly reduced scopes. Existing account role, object policy,
+and delegated-actor checks still apply. Native API
 claims and audit records identify the plugin installation in addition to the key
 owner and delegated user.
 
@@ -57,7 +66,12 @@ inspected version, SHA-256 of the entire archive, and requested scopes. The
 executable checksum alone cannot identify a package whose manifest or assets
 changed. Review and approval
 are guarded against the current representation inside the installation lock.
-A changed proposal invalidates an older review.
+A changed proposal invalidates an older review. Automatic updates record a held
+proposal as available and notify administrator views. Repeated checks may skip
+an unchanged, already inspected binary download while it waits for consent,
+using the catalog download digest stored separately from the reviewed archive
+checksum. Legacy archives without a trusted complete-download digest are still
+inspected; version equality alone never identifies a held package.
 
 Environment provisioning keeps its declaration transaction atomic. If an update
 requires approval, the configuration transaction rolls back. A separate guarded
@@ -102,8 +116,10 @@ authentication does not use that cache as authority.
 Full restore carries live grants and live credentials alongside the live plugin
 release and archive for matching installation identities. Revoked backup grants
 are not resurrected. A separate restore carries no live credentials. A restore
-into a schema predating installation-bound keys drops those keys instead of
-converting them into personal keys. Startup initializes missing or pre-feature
+with no matching approving account keeps the live grant or revocation record,
+clears that descriptive attribution, and drops credentials whose owner is absent.
+A restore into a schema predating installation-bound keys drops those keys
+instead of converting them into personal keys. Startup initializes missing or pre-feature
 grant records from the installed manifest without approving them, and disables
 installations with unapproved required permissions. Unreadable encrypted keys
 require fresh approval.

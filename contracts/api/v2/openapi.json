@@ -25348,6 +25348,10 @@
             },
             "type": "array"
           },
+          "credential_available": {
+            "description": "The approved credential is valid under an enabled administrator, independent of whether the plugin is enabled.",
+            "type": "boolean"
+          },
           "credential_usable": {
             "type": "boolean"
           },

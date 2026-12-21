@@ -432,7 +432,7 @@ func (i *Installer) writeBinaryReplacement(ctx context.Context, r *binaryReplace
 		SetRepository:    true,
 		RepositoryID:     repositoryID,
 		Signature:        &signature,
-		Archive:          &ArchiveInput{ManifestJSON: manifestBytes, Checksum: checksum, Bytes: archiveBytes},
+		Archive:          &ArchiveInput{ManifestJSON: manifestBytes, Checksum: checksum, Bytes: archiveBytes, DownloadChecksum: checksum},
 		IfInstallPath:    &existing.InstallPath,
 	}); err != nil {
 		return nil, fmt.Errorf("update replacement plugin installation: %w", err)

@@ -161,7 +161,7 @@ func (r *APIKeyRepository) DeleteAsActor(ctx context.Context, actorID int, id in
 		_ = tx.Rollback(cleanupCtx)
 	}()
 	var ownerID int
-	if err := tx.QueryRow(ctx, `SELECT user_id FROM api_keys WHERE id = $1`, id).Scan(&ownerID); err != nil {
+	if err := tx.QueryRow(ctx, `SELECT user_id FROM api_keys WHERE id = $1 AND plugin_installation_id IS NULL`, id).Scan(&ownerID); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrAPIKeyNotFound
 		}
@@ -441,7 +441,7 @@ func (r *APIKeyRepository) DeleteForProfile(ctx context.Context, id int64, userI
 	if err := auditmutation.LockActors(ctx, tx); err != nil {
 		return err
 	}
-	deleted, err := scanAPIKeyMetadata(tx.QueryRow(ctx, `DELETE FROM api_keys ak WHERE ak.id = $1 AND ak.user_id = $2 AND ($3 = '' OR ak.profile_id = $3) RETURNING `+apiKeyMetadataColumns, id, userID, profileID))
+	deleted, err := scanAPIKeyMetadata(tx.QueryRow(ctx, `DELETE FROM api_keys ak WHERE ak.id = $1 AND ak.user_id = $2 AND ak.plugin_installation_id IS NULL AND ($3 = '' OR ak.profile_id = $3) RETURNING `+apiKeyMetadataColumns, id, userID, profileID))
 	if errors.Is(err, ErrAPIKeyNotFound) {
 		return ErrAPIKeyNotFound
 	}
@@ -461,7 +461,7 @@ func (r *APIKeyRepository) DeleteForProfile(ctx context.Context, id int64, userI
 
 // DeleteByAdmin removes any API key by its ID regardless of owner.
 func (r *APIKeyRepository) DeleteByAdmin(ctx context.Context, id int64) error {
-	tag, err := r.pool.Exec(ctx, "DELETE FROM api_keys WHERE id = $1", id)
+	tag, err := r.pool.Exec(ctx, "DELETE FROM api_keys WHERE id = $1 AND plugin_installation_id IS NULL", id)
 	if err != nil {
 		return fmt.Errorf("deleting api key: %w", err)
 	}
@@ -473,7 +473,7 @@ func (r *APIKeyRepository) DeleteByAdmin(ctx context.Context, id int64) error {
 
 // UpdateTier updates the rate tier for an API key.
 func (r *APIKeyRepository) UpdateTier(ctx context.Context, id int64, tier string) error {
-	result, err := r.pool.Exec(ctx, `UPDATE api_keys SET rate_tier = $1 WHERE id = $2`, tier, id)
+	result, err := r.pool.Exec(ctx, `UPDATE api_keys SET rate_tier = $1 WHERE id = $2 AND plugin_installation_id IS NULL`, tier, id)
 	if err != nil {
 		return fmt.Errorf("update api key tier: %w", err)
 	}

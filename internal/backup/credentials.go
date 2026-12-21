@@ -127,6 +127,10 @@ type carrySpec struct {
 	// the restored data: carried without it, the credential would be wider
 	// than it is live.
 	binding *carryBinding
+	// nullableRefs names descriptive references (column -> "table.key") that
+	// become NULL when absent from the restored data, without dropping the row.
+	// Authority-bearing references must use owners or binding instead.
+	nullableRefs map[string]string
 	// restoredStay keeps the restored rows on a full restore: a live row
 	// replaces the one with its key, and every other restored row stays, so
 	// a full restore with no live server to carry from keeps them all.
@@ -411,8 +415,9 @@ var secretTables = []secretTable{
 	}},
 	{name: "plugin_permission_grants", handling: secretCarried, why: "administrator-approved plugin host API permissions and managed credentials", carry: &carrySpec{
 		key: columnInstallation, same: []string{columnInstallation}, credential: everyRow,
-		owned:    pluginInstalled + ` AND (r.approved_by_user_id IS NULL OR EXISTS (SELECT 1 FROM users u WHERE u.id=r.approved_by_user_id))`,
-		describe: `format('host API permissions of plugin installation %s', r.plugin_installation_id)`,
+		owned:        pluginInstalled,
+		nullableRefs: map[string]string{"approved_by_user_id": "users.id"},
+		describe:     `format('host API permissions of plugin installation %s', r.plugin_installation_id)`,
 	}},
 	{name: "plugin_instance_state", handling: secretCarried, why: "plugin state, which may hold an outside account's tokens", carry: &carrySpec{
 		key: "plugin_installation_id, host_scope, state_key", same: []string{columnInstallation, "host_scope", "state_key"}, credential: everyRow, owned: pluginInstalled,
@@ -899,6 +904,10 @@ func (t secretTable) carryInto(ctx context.Context, tx pgx.Tx, live string, resu
 	values := make([]string, len(columns))
 	for i, col := range columns {
 		values[i] = "r." + col
+		if ref, ok := c.nullableRefs[col]; ok {
+			table, key, _ := strings.Cut(ref, ".")
+			values[i] = fmt.Sprintf("CASE WHEN EXISTS (SELECT 1 FROM %s x WHERE x.%s = r.%s) THEN r.%s ELSE NULL END", table, key, col, col)
+		}
 		if l := c.limit; l != nil && col == l.column {
 			values[i] = fmt.Sprintf("(r.%s AND (%s))", col, l.keep)
 			limited, err := collectStrings(ctx, tx, fmt.Sprintf(`SELECT %s FROM %s WHERE (%s) AND r.%s AND NOT (%s)`, c.describe, rows, owned, col, l.keep), live)

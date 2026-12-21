@@ -165,9 +165,12 @@ type UpdateInstallationInput struct {
 
 // ArchiveInput is a package for the installation's plugin_archives row.
 type ArchiveInput struct {
-	ManifestJSON []byte
-	Checksum     string
-	Bytes        []byte
+	// DownloadChecksum is set only for inspected binary downloads. Legacy
+	// archive manifests cannot attest to the complete downloaded package.
+	DownloadChecksum string
+	ManifestJSON     []byte
+	Checksum         string
+	Bytes            []byte
 }
 
 type InstallationStore struct {
@@ -489,6 +492,13 @@ func (s *InstallationStore) update(ctx context.Context, id int, input UpdateInst
 		return err
 	}
 	if held {
+		// Keep the installed release running, but expose the held version for
+		// explicit activation once its permissions have been approved.
+		notice := UpdateInstallationInput{AvailableVersion: input.Version, ClearUpdateFailure: true}
+		clauses, args := installationUpdateClauses(notice)
+		if err := updateInstallationRow(ctx, tx, id, notice, clauses, args); err != nil {
+			return err
+		}
 		if err := tx.Commit(ctx); err != nil {
 			return err
 		}

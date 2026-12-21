@@ -76,6 +76,7 @@ function PermissionsEditor({
   const mutation = useSavePluginPermissions();
   const [confirmRevoke, setConfirmRevoke] = useState(false);
   const p = editor.body;
+  const credentialAvailable = p.credential_available ?? p.credential_usable;
   const stale = mutation.error instanceof V2ProblemError && mutation.error.status === 412;
   const busy = mutation.isPending || refreshing || stale;
   const save = (approval: PluginPermissionApproval) => mutation.mutate({ editor, approval });
@@ -112,8 +113,10 @@ function PermissionsEditor({
             ) : null}
           </div>
         ) : null}
-        <PermissionChoices editor={editor} target="current" disabled={busy} onApprove={save} />
-        {p.approved_scopes.length > 0 && !p.credential_usable ? (
+        {p.required_scopes.length || p.optional_scopes.length || p.approved_scopes.length ? (
+          <PermissionChoices editor={editor} target="current" disabled={busy} onApprove={save} />
+        ) : null}
+        {p.approved_scopes.length > 0 && !credentialAvailable ? (
           <p className="text-warning text-sm">{t("web.admin.plugins.permissions.unavailable")}</p>
         ) : null}
         {p.pending_update ? (
@@ -123,13 +126,16 @@ function PermissionsEditor({
                 version: p.pending_update.version,
               })}
             </h3>
+            {p.pending_update.approved ? (
+              <Badge variant="outline">{t("web.admin.plugins.permissions.approved")}</Badge>
+            ) : null}
             <p className="text-muted-foreground text-sm">
               {t("web.admin.plugins.permissions.updateDescription")}
             </p>
             <PermissionChoices editor={editor} target="update" disabled={busy} onApprove={save} />
           </div>
         ) : null}
-        {p.approved_scopes.length > 0 || p.pending_update?.approved ? (
+        {p.approved_scopes.length > 0 || (p.pending_update?.approved_scopes.length ?? 0) > 0 ? (
           <div className="border-t pt-4">
             <Button
               variant="outline"
@@ -176,6 +182,7 @@ function PermissionChoices({
   const t = useT();
   const id = useId();
   const p = editor.body;
+  const credentialAvailable = p.credential_available ?? p.credential_usable;
   const declaration = target === "update" ? p.pending_update! : p;
   const approved = declaration.approved_scopes;
   const catalog = new Map(p.scope_catalog.map((scope) => [scope.name, scope]));
@@ -189,7 +196,7 @@ function PermissionChoices({
   const ready =
     target === "update"
       ? p.pending_update!.approved
-      : !p.pending && (p.credential_usable || approved.length === 0);
+      : !p.pending && (credentialAvailable || approved.length === 0);
   const scopes = [...declaration.required_scopes, ...declaration.optional_scopes];
   return (
     <div className="space-y-3">
@@ -210,7 +217,7 @@ function PermissionChoices({
                     onCheckedChange={(checked) =>
                       setOptional((current) =>
                         checked === true
-                          ? [...current, scope]
+                          ? [...new Set([...current, scope])]
                           : current.filter((value) => value !== scope),
                       )
                     }

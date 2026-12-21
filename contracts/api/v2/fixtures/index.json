@@ -3184,7 +3184,7 @@
       "expected_status": 200,
       "response_headers": {
         "Content-Type": "application/json",
-        "ETag": "\"e410a1909e630625fa31dd40.1d230vt1616p0\""
+        "ETag": "\"7f94defe1a3fc4147554642a.2ged2diz2rclj\""
       },
       "response_media_type": "application/json",
       "schema": "#/components/schemas/AdminPluginPermissions",

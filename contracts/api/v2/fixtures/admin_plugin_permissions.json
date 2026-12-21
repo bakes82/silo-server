@@ -13,6 +13,7 @@
   "revision": 1,
   "approved_by_user_id": null,
   "approved_at": null,
+  "credential_available": false,
   "credential_usable": false,
   "scope_catalog": [
     {

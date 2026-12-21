@@ -561,6 +561,17 @@ func (s *AutoUpdateService) handleExistingPlugin(ctx context.Context, existing *
 	switch existing.UpdatePolicy {
 	case "auto":
 		err := s.autoUpdatePlugin(ctx, existing, entry)
+		if errors.Is(err, errPermissionUpdateHeld) {
+			if existing.AvailableVersion == nil || *existing.AvailableVersion != catalogVersion {
+				// A restore can carry the durable proposal onto a row without
+				// its update notice. Repair the notice without downloading again.
+				return autoUpdateOutcomeNotified, s.notifyPluginUpdate(ctx, existing, entry)
+			}
+			return autoUpdateOutcomeNone, nil
+		}
+		if errors.Is(err, ErrPermissionsRequired) {
+			return autoUpdateOutcomeNotified, nil
+		}
 		if isVersionManaged(err) || errors.Is(err, errProvisionRestoreHeld) {
 			return autoUpdateOutcomeNone, nil
 		}
@@ -608,6 +619,13 @@ func (s *AutoUpdateService) autoUpdatePlugin(ctx context.Context, existing *Inst
 		PluginID:     pluginID,
 		Version:      newVersion,
 	})
+	if err == nil {
+		var held bool
+		held, err = s.permissionUpdateHeld(ctx, existing.ID, target)
+		if held {
+			return errPermissionUpdateHeld
+		}
+	}
 	var prepared *PreparedReplacement
 	if err == nil {
 		prepared, err = s.installer.PrepareCatalogReplacement(ctx, existing, target.forAutomaticInstall())

@@ -1,6 +1,7 @@
 package plugins
 
 import (
+	"context"
 	"errors"
 	"testing"
 
@@ -35,9 +36,22 @@ func TestProvisionPermissionProposalSurvivesRollbackDB(t *testing.T) {
 			t.Error(err)
 		}
 	})
+	notified := false
+	writer.service = &Service{}
+	writer.service.AddLifecycleHook(func(ctx context.Context) {
+		r, readErr := readPermissionRecord(ctx, writer.installations.pool, installed.ID)
+		if readErr != nil || r.PendingUpdate == nil {
+			t.Errorf("notification preceded proposal commit: %v", readErr)
+			return
+		}
+		notified = true
+	})
 	_, err = writer.commit(ctx, []preparedProvision{{pluginID: installed.PluginID, installed: installed, pkg: pkg}})
 	if !errors.Is(err, ErrPermissionsRequired) {
 		t.Fatalf("required expansion was not held: %v", err)
+	}
+	if !notified {
+		t.Error("committed provisioning proposal did not notify lifecycle subscribers")
 	}
 	current, err := writer.installations.GetByID(ctx, installed.ID)
 	if err != nil || current.Version != installed.Version || current.InstallPath != installed.InstallPath {

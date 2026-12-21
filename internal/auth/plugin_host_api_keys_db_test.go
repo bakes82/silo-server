@@ -54,8 +54,9 @@ func TestPluginPermissionLifecycleDB(t *testing.T) {
 	if _, err = service.Approve(ctx, admin, i.ID, "current", []string{ScopeWatchRead}, nil); !errors.Is(err, plugins.ErrInvalidPermissionSelection) {
 		t.Fatalf("undeclared permission: %v", err)
 	}
-	if _, err = service.Approve(ctx, admin, i.ID, "current", nil, nil); err != nil {
-		t.Fatal(err)
+	approval, err := service.Approve(ctx, admin, i.ID, "current", nil, nil)
+	if err != nil || !approval.CredentialAvailable || approval.CredentialUsable {
+		t.Fatalf("disabled installation lost valid approval: %+v, %v", approval, err)
 	}
 	if err = store.Update(ctx, i.ID, plugins.UpdateInstallationInput{Enabled: new(true)}); err != nil {
 		t.Fatal(err)
@@ -333,6 +334,10 @@ func verifyPluginCredentialAuthority(t *testing.T, d *auditActionsDB, store *plu
 	if _, err := replica.HostAPICredential(ctx, i.ID, i.InstallPath, i.RuntimeGeneration); !errors.Is(err, pluginhost.ErrHostAPINotGranted) {
 		t.Fatalf("demoted approver credential: %v", err)
 	}
+	permission, err := service.Permissions(ctx, i.ID)
+	if err != nil || permission.CredentialAvailable || permission.CredentialUsable {
+		t.Fatalf("demoted approver still has available consent: %+v, %v", permission, err)
+	}
 	if _, err := d.pool.Exec(ctx, `UPDATE users SET role='admin' WHERE id=$1`, admin); err != nil {
 		t.Fatal(err)
 	}
@@ -401,7 +406,7 @@ func TestPluginPermissionDeclarationDB(t *testing.T) {
 		name     string
 		required []string
 		wantErr  error
-	}{{"optional", nil, nil}, {"unsupported", []string{"admin:future:unknown"}, plugins.ErrUnsupportedPermissions}} {
+	}{{"optional", nil, plugins.ErrInvalidPermissionSelection}, {"unsupported", []string{"admin:future:unknown"}, plugins.ErrUnsupportedPermissions}} {
 		t.Run(tc.name, func(t *testing.T) {
 			declaration, err := json.Marshal(map[string]any{"plugin_id": "permission-declaration-" + tc.name + d.suffix, "version": "1.0.0", "silo_api_version": "v1", "checksum": "fixture", "supported_platforms": []map[string]string{{"os": "linux", "arch": "amd64"}}, "capabilities": []map[string]string{{"type": "http_routes.v1", "id": "ui"}}, "host_api_permissions": plugins.HostAPIPermissions{Required: tc.required, Optional: []string{ScopeAdminMonitorRead, "admin:future:optional"}}})
 			if err != nil {

@@ -61,9 +61,10 @@ func (k PluginHostAPIKeys) IssueTx(ctx context.Context, tx pgx.Tx, actorID, inst
 	if err != nil {
 		return 0, "", nil, err
 	}
+	knownScopes := k.KnownScopes()
 	for _, scope := range normalized {
 		found := false
-		for _, known := range k.KnownScopes() {
+		for _, known := range knownScopes {
 			if scope == known {
 				found = true
 				break
@@ -82,11 +83,9 @@ func (k PluginHostAPIKeys) IssueTx(ctx context.Context, tx pgx.Tx, actorID, inst
 	if err != nil {
 		return 0, "", nil, err
 	}
-	entry, err := recordAPIKeyMutation(ctx, tx, nil, &models.APIKeyMetadata{ID: created.ID, UserID: created.UserID, Label: label, RateTier: created.RateTier, Scopes: normalized})
-	if err != nil {
-		return 0, "", nil, err
-	}
-	return created.ID, token, func() { auditmutation.CommitMutation(ctx, entry) }, nil
+	// Plugin permission mutations own the audit trail for these keys, including
+	// rotation and deletion. They are not independently managed API keys.
+	return created.ID, token, nil, nil
 }
 
 // This predicate is applied at authentication, including socket authority

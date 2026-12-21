@@ -19,13 +19,20 @@ const permissionsKey = (id: string, scope: string) => [
 ];
 
 export function useAdminPluginPermissions(installationId: number) {
+  const queryClient = useQueryClient();
   const context = captureProfileRequestContext();
   const scope = adminAuthorityScope(context);
   return useQuery({
     queryKey: permissionsKey(String(installationId), scope),
     queryFn: async () => {
       if (!context) throw new StaleApiRequestContextError();
-      if (!(await pluginPermissionsAvailable(context))) return null;
+      const available = await queryClient.fetchQuery({
+        queryKey: ["admin", "plugin-permission-capabilities", scope],
+        queryFn: () => pluginPermissionsAvailable(context),
+        staleTime: 5 * 60_000,
+        retry: false,
+      });
+      if (!available) return null;
       return getPluginPermissions(String(installationId), context);
     },
     enabled: context !== null,
