@@ -29,7 +29,7 @@ func newProblemsFixture(t *testing.T) *problemsFixture {
 	pool := insightsTestPool(t)
 	// The plan evidence tables are not among insightsTestPool's clones.
 	for _, table := range []string{"playback_plan_outcomes", "playback_start_refusals"} {
-		if _, err := pool.Exec(t.Context(), fmt.Sprintf("CREATE TABLE %s (LIKE public.%s INCLUDING ALL)", table, table)); err != nil {
+		if _, err := pool.Exec(t.Context(), fmt.Sprintf("CREATE TABLE IF NOT EXISTS %s (LIKE public.%s INCLUDING ALL)", table, table)); err != nil {
 			t.Fatalf("clone table %s: %v", table, err)
 		}
 	}

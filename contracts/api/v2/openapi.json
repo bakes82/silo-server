@@ -21747,6 +21747,10 @@
             "description": "Entries carry video_decision and audio_decision",
             "type": "boolean"
           },
+          "telemetry_enrichments": {
+            "description": "Entries carry rebuffer_count, rebuffer_seconds, startup_error_code, termination_reason, terminated_by and egress_bytes when recorded",
+            "type": "boolean"
+          },
           "watch_measurement": {
             "description": "Entries carry measured, start_position_seconds, paused_seconds, measured_since and measured_until",
             "type": "boolean"
@@ -21767,6 +21771,7 @@
           "rich_filters",
           "session_detail",
           "series_filter",
+          "telemetry_enrichments",
           "revision",
           "state",
           "allowed"
@@ -21866,6 +21871,14 @@
             "format": "double",
             "type": [
               "number",
+              "null"
+            ]
+          },
+          "egress_bytes": {
+            "description": "Finalized viewer-egress bytes served for the session when stream telemetry observed it; null when telemetry was unavailable",
+            "format": "int64",
+            "type": [
+              "integer",
               "null"
             ]
           },
@@ -22018,6 +22031,22 @@
             "description": "Profile display name at the time of playback; the profile id when none was recorded",
             "type": "string"
           },
+          "rebuffer_count": {
+            "description": "Total rebuffer/stall events reported across the session's playback plans; null when no player outcome telemetry was reported",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "rebuffer_seconds": {
+            "description": "Total seconds spent rebuffering across the session's playback plans; null when no player outcome telemetry was reported",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
           "reporting_node": {
             "description": "API node identity that finalized or synced the session; null on pre-upgrade rows",
             "type": [
@@ -22168,6 +22197,13 @@
             "patternDescription": "a non-zero RFC 3339 instant",
             "type": "string"
           },
+          "startup_error_code": {
+            "description": "Failure classification when the attempt failed before first picture; null when playback started or no failure classification was recorded",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "stream_location": {
             "description": "Negotiated bitrate-policy network classification (local or remote); null when unknown",
             "enum": [
@@ -22299,6 +22335,26 @@
               "null"
             ]
           },
+          "terminated_by": {
+            "description": "Mechanism that terminated the session when end_reason is terminated; null otherwise",
+            "enum": [
+              "vip_preemption",
+              "admin_stop",
+              "session_revoke",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "termination_reason": {
+            "description": "Reason recorded when end_reason is terminated (e.g. an administrator's terminate message or VIP preemption reason); null otherwise",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "tone_map_mode": {
             "description": "Effective HDR-to-SDR tone-mapping executor (hardware, software); null when not tone-mapped",
             "type": [
@@ -22404,7 +22460,13 @@
           "source_hdr",
           "source_video_range_type",
           "library_id",
-          "library_name"
+          "library_name",
+          "rebuffer_count",
+          "rebuffer_seconds",
+          "startup_error_code",
+          "termination_reason",
+          "terminated_by",
+          "egress_bytes"
         ],
         "type": "object"
       },

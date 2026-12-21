@@ -56,9 +56,10 @@ func (h *PlaybackHandler) HandlePreemptedSession(ctx context.Context, evicted *p
 	h.cleanupStoppedSessionTransport(ctx, evicted)
 	h.deleteSessionRecipeV3(ctx, evicted.ID)
 
+	termCtx := withTerminationMeta(ctx, reason, PlaybackTerminatedByVIPPreemption)
 	switch {
 	case claim.store != nil:
-		finishCtx := withEndWatch(ctx, evicted)
+		finishCtx := withEndWatch(termCtx, evicted)
 		historyID, err := h.finishStop(finishCtx, claim.record, evicted.ID, claim.receipt)
 		if err != nil {
 			slog.WarnContext(ctx, "failed to finalize preempted playback stop", "component", "api", "session", evicted.ID, "error", err)
@@ -66,7 +67,7 @@ func (h *PlaybackHandler) HandlePreemptedSession(ctx context.Context, evicted *p
 			claim.finish(ctx, evicted.ID, historyID)
 		}
 	case claim.owned:
-		h.recordStoppedSession(ctx, evicted, PlaybackEndTerminated)
+		h.recordStoppedSession(termCtx, evicted, PlaybackEndTerminated)
 	}
 	h.syncSessionsNow(ctx, "stop")
 

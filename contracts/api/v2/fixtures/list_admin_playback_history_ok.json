@@ -65,7 +65,13 @@
       "source_hdr": null,
       "source_video_range_type": null,
       "library_id": null,
-      "library_name": null
+      "library_name": null,
+      "rebuffer_count": null,
+      "rebuffer_seconds": null,
+      "startup_error_code": null,
+      "termination_reason": null,
+      "terminated_by": null,
+      "egress_bytes": null
     }
   ],
   "page": {

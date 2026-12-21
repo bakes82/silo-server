@@ -1636,6 +1636,7 @@ func newChiRouter(deps Dependencies) chi.Router {
 			playbackHandler = handlers.NewPlaybackHandler(deps.SessionMgr)
 		}
 		playbackHandler.StreamTelemetry = deps.StreamTelemetry
+		playbackHandler.StreamTelemetryViewCache = deps.StreamTelemetryViewCache
 		playbackHandler.ReportingNode = deps.NodeID
 		playbackHandler.ItemAccess = itemRepo
 		if itemsHandler != nil {

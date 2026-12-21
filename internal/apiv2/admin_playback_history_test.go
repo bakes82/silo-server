@@ -76,6 +76,9 @@ func (f *fakeAdminPlaybackHistory) ReadAdminPlaybackHistoryEntry(ctx context.Con
 	row.ReportingNode = new("api-1")
 	row.LibraryID = new(1)
 	row.LibraryName = new("Movies")
+	row.RebufferCount = new(2)
+	row.RebufferSeconds = new(3.5)
+	row.EgressBytes = new(int64(285000000))
 	return &row, nil
 }
 

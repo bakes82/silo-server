@@ -5580,6 +5580,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v2/admin/requests/media-detail/{media_type}/{tmdb_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get TMDB metadata for a movie or series for request moderation. */
+    get: operations["getAdminRequestMediaDetail"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v2/admin/sections": {
     parameters: {
       query?: never;
@@ -17292,6 +17309,17 @@ export interface components {
        * @description Latest time any device reported this profile; null when no device has
        */
       last_seen_at: string | null;
+      /**
+       * Format: int64
+       * @description Advisory-age limit; null means no limit
+       * @example 12
+       */
+      max_advisory_age?: number | null;
+      /**
+       * @description Content-rating ceiling; empty means none
+       * @example PG-13
+       */
+      max_content_rating?: string;
       name: string;
       /**
        * Format: uuid
@@ -23577,6 +23605,11 @@ export interface components {
       delivery?: "link" | "email";
     };
     AdminInviteCode: {
+      /**
+       * @description Opaque identifier
+       * @example 1
+       */
+      access_group_id?: string | null;
       code: string;
       /**
        * Format: date-time
@@ -23597,6 +23630,7 @@ export interface components {
       label: string;
       /** Format: int64 */
       max_uses: number;
+      note?: string;
       /**
        * Format: date-time
        * @description RFC 3339 instant in UTC with millisecond precision
@@ -23619,20 +23653,32 @@ export interface components {
       state: "available" | "disabled" | "not_configured" | "unsupported";
     };
     AdminInviteCodeCreateInputBody: {
+      /**
+       * @description Opaque identifier
+       * @example 1
+       */
+      access_group_id?: string | null;
       code: string;
       label?: string;
       /** Format: int64 */
       max_uses: number;
+      note?: string;
     };
     AdminInviteCodeTopUpInputBody: {
       /** Format: int64 */
       additional_uses: number;
     };
     AdminInviteCodeUpdateInputBody: {
+      /**
+       * @description Opaque identifier
+       * @example 1
+       */
+      access_group_id?: string | null;
       enabled?: boolean;
       label?: string;
       /** Format: int64 */
       max_uses?: number;
+      note?: string;
     };
     AdminIPUser: {
       /**
@@ -25438,6 +25484,8 @@ export interface components {
       state: "available" | "disabled" | "not_configured" | "unsupported";
       /** @description Entries carry video_decision and audio_decision */
       stream_decisions: boolean;
+      /** @description Entries carry rebuffer_count, rebuffer_seconds, startup_error_code, termination_reason, terminated_by and egress_bytes when recorded */
+      telemetry_enrichments: boolean;
       /** @description Entries carry measured, start_position_seconds, paused_seconds, measured_since and measured_until */
       watch_measurement: boolean;
     };
@@ -25473,6 +25521,11 @@ export interface components {
        * @description Media duration when known
        */
       duration_seconds: number | null;
+      /**
+       * Format: int64
+       * @description Finalized viewer-egress bytes served for the session when stream telemetry observed it; null when telemetry was unavailable
+       */
+      egress_bytes: number | null;
       /**
        * Format: double
        * @description Position the play ended at, in seconds: how far into the media it got, not how long it was watched. A play resumed partway through ends past its resume point; played_seconds is the watch time
@@ -25548,6 +25601,16 @@ export interface components {
       profile_id: string;
       /** @description Profile display name at the time of playback; the profile id when none was recorded */
       profile_name: string;
+      /**
+       * Format: int64
+       * @description Total rebuffer/stall events reported across the session's playback plans; null when no player outcome telemetry was reported
+       */
+      rebuffer_count: number | null;
+      /**
+       * Format: double
+       * @description Total seconds spent rebuffering across the session's playback plans; null when no player outcome telemetry was reported
+       */
+      rebuffer_seconds: number | null;
       /** @description API node identity that finalized or synced the session; null on pre-upgrade rows */
       reporting_node: string | null;
       /** @description True when delivered route facts were captured at finalization; false on pre-upgrade rows */
@@ -25611,6 +25674,8 @@ export interface components {
        * @description RFC 3339 instant in UTC with millisecond precision
        */
       started_at: string;
+      /** @description Failure classification when the attempt failed before first picture; null when playback started or no failure classification was recorded */
+      startup_error_code: string | null;
       /**
        * @description Negotiated bitrate-policy network classification (local or remote); null when unknown
        * @enum {string|null}
@@ -25667,6 +25732,13 @@ export interface components {
       target_resolution: string | null;
       /** @description Delivered output video codec when transcoded; null otherwise or on pre-upgrade rows */
       target_video_codec: string | null;
+      /**
+       * @description Mechanism that terminated the session when end_reason is terminated; null otherwise
+       * @enum {string|null}
+       */
+      terminated_by: "vip_preemption" | "admin_stop" | "session_revoke" | null;
+      /** @description Reason recorded when end_reason is terminated (e.g. an administrator's terminate message or VIP preemption reason); null otherwise */
+      termination_reason: string | null;
       /** @description Effective HDR-to-SDR tone-mapping executor (hardware, software); null when not tone-mapped */
       tone_map_mode: string | null;
       /** @description Effective hardware acceleration backend (vaapi, qsv, nvenc, videotoolbox, none); null when not transcoded or unknown */
@@ -27712,6 +27784,73 @@ export interface components {
       max_requests: number | null;
       /** Format: int64 */
       window_days: number | null;
+    };
+    AdminRequestMediaDetail: {
+      /** @description Empty, never null */
+      cast: components["schemas"]["RequestMediaCastMember"][];
+      /** @example R */
+      content_rating?: string;
+      /** @description Empty, never null */
+      creators: string[];
+      director?: string;
+      /** @description Empty, never null */
+      genres: string[];
+      /**
+       * @description movie or series
+       * @example movie
+       */
+      media_type: string;
+      /** @description Empty, never null */
+      networks: string[];
+      /** Format: int64 */
+      number_of_episodes?: number;
+      /** Format: int64 */
+      number_of_seasons?: number;
+      /** @description ISO 3166-1 country codes; empty, never null */
+      origin_countries: string[];
+      /**
+       * @description ISO 639-1 original language code
+       * @example en
+       */
+      original_language?: string;
+      original_title?: string;
+      overview?: string;
+      /** @description Empty, never null */
+      production_companies: string[];
+      /**
+       * Format: date
+       * @description Calendar date, YYYY-MM-DD
+       */
+      release_date?: string;
+      /**
+       * Format: int64
+       * @description Minutes
+       * @example 170
+       */
+      runtime?: number;
+      /**
+       * @description TMDB release status
+       * @example Released
+       */
+      status?: string;
+      tagline?: string;
+      /** @example Heat */
+      title: string;
+      /**
+       * Format: int64
+       * @description TMDB identifier (external, not a Silo ID)
+       * @example 949
+       */
+      tmdb_id: number;
+      /** Format: double */
+      vote_average?: number;
+      /** Format: int64 */
+      vote_count?: number;
+      /**
+       * Format: int64
+       * @example 1995
+       */
+      year?: number;
     };
     AdminRequestOptions: {
       options: {
@@ -97820,6 +97959,117 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["AdminRequestCounts"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Not Acceptable */
+      406: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  getAdminRequestMediaDetail: {
+    parameters: {
+      query?: never;
+      header?: {
+        /** @description Optional. When present, it must name the authenticated account's primary profile; an absent header is accepted. */
+        "X-Profile-Id"?: string;
+        /** @description Verification proof for a PIN-locked profile, issued by POST /api/v2/profiles/{id}/verify-pin; required only when the declared profile is locked */
+        "X-Profile-Token"?: string;
+      };
+      path: {
+        /** @description The media type */
+        media_type: "movie" | "series";
+        /** @description TMDB identifier (external, not a Silo ID) */
+        tmdb_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminRequestMediaDetail"];
         };
       };
       /** @description Bad Request */

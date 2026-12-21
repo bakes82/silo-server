@@ -67,5 +67,5 @@ func boundedPlaybackControlDeadline(deadlineMS int) time.Duration {
 // is told to exit (410) when it next reports progress or replans, instead of
 // renewing into a fresh session.
 func (h *AdminPlaybackControlHandler) endSessionForAdmin(sessionID string) error {
-	return h.playback.endSessionAsAdmin(context.Background(), sessionID)
+	return h.playback.endSessionAsAdmin(withTerminationMeta(context.Background(), "", PlaybackTerminatedByAdminStop), sessionID)
 }

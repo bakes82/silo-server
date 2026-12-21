@@ -124,8 +124,14 @@ type AdminPlaybackHistoryEntry struct {
 	SourceBitrateKbps    *int    `json:"source_bitrate_kbps" nullable:"true" doc:"Source media file overall bitrate in kbps; null if unavailable"`
 	SourceHDR            *bool   `json:"source_hdr" nullable:"true" doc:"Whether the source media file is HDR; null if unavailable"`
 	SourceVideoRangeType *string `json:"source_video_range_type" nullable:"true" doc:"Detailed source video range (e.g. HDR10, DOVI, HLG, SDR); null if unavailable"`
-	LibraryID            *ID     `json:"library_id" nullable:"true" doc:"Library ID owning the media file; null if file was removed"`
-	LibraryName          *string `json:"library_name" nullable:"true" doc:"Library display name owning the media file; null if file was removed"`
+	LibraryID            *ID      `json:"library_id" nullable:"true" doc:"Library ID owning the media file; null if file was removed"`
+	LibraryName          *string  `json:"library_name" nullable:"true" doc:"Library display name owning the media file; null if file was removed"`
+	RebufferCount        *int     `json:"rebuffer_count" nullable:"true" doc:"Total rebuffer/stall events reported across the session's playback plans; null when no player outcome telemetry was reported"`
+	RebufferSeconds      *float64 `json:"rebuffer_seconds" nullable:"true" doc:"Total seconds spent rebuffering across the session's playback plans; null when no player outcome telemetry was reported"`
+	StartupErrorCode     *string  `json:"startup_error_code" nullable:"true" doc:"Failure classification when the attempt failed before first picture; null when playback started or no failure classification was recorded"`
+	TerminationReason    *string  `json:"termination_reason" nullable:"true" doc:"Reason recorded when end_reason is terminated (e.g. an administrator's terminate message or VIP preemption reason); null otherwise"`
+	TerminatedBy         *string  `json:"terminated_by" nullable:"true" enum:"vip_preemption,admin_stop,session_revoke" doc:"Mechanism that terminated the session when end_reason is terminated; null otherwise"`
+	EgressBytes          *int64   `json:"egress_bytes" nullable:"true" doc:"Finalized viewer-egress bytes served for the session when stream telemetry observed it; null when telemetry was unavailable"`
 }
 
 // AdminPlaybackHistoryCollection is the named envelope the contract carries.
@@ -160,8 +166,9 @@ type AdminPlaybackHistoryCapabilities struct {
 	LifecycleSeq     bool     `json:"lifecycle_seq" doc:"Entries carry lifecycle_seq"`
 	RouteFacts       bool     `json:"route_facts" doc:"Entries carry delivered route facts, adaptation reasons, and joined source file specs"`
 	RichFilters      bool     `json:"rich_filters" doc:"The list accepts search, play_method, device_platform, client_name, source_video_codec, subtitle_burn_in, stream_location, adaptation_reason, library_id, started_after and started_before"`
-	SessionDetail    bool     `json:"session_detail" doc:"GET /api/v2/admin/playback-history/{session_id} reads one finalized session entry"`
-	SeriesFilter     bool     `json:"series_filter" doc:"The list accepts series_id"`
+	SessionDetail        bool     `json:"session_detail" doc:"GET /api/v2/admin/playback-history/{session_id} reads one finalized session entry"`
+	SeriesFilter         bool     `json:"series_filter" doc:"The list accepts series_id"`
+	TelemetryEnrichments bool     `json:"telemetry_enrichments" doc:"Entries carry rebuffer_count, rebuffer_seconds, startup_error_code, termination_reason, terminated_by and egress_bytes when recorded"`
 }
 
 const opListAdminPlaybackHistory = "listAdminPlaybackHistory"
@@ -193,6 +200,7 @@ func registerAdminPlaybackHistory(reg *Registry) {
 		out.Body.RichFilters = available
 		out.Body.SessionDetail = available
 		out.Body.SeriesFilter = available
+		out.Body.TelemetryEnrichments = available
 		out.Body.EndReasonValues = make([]string, len(handlers.PlaybackEndReasons))
 		for i, reason := range handlers.PlaybackEndReasons {
 			out.Body.EndReasonValues[i] = string(reason)
@@ -365,5 +373,8 @@ func adminPlaybackHistoryEntryOf(row handlers.AdminPlaybackHistoryRow) AdminPlay
 		SourceContainer: row.SourceContainer, SourceBitrateKbps: row.SourceBitrateKbps,
 		SourceHDR: row.SourceHDR, SourceVideoRangeType: row.SourceVideoRangeType,
 		LibraryID: nullableIDFromIntPtr(row.LibraryID), LibraryName: row.LibraryName,
+		RebufferCount: row.RebufferCount, RebufferSeconds: row.RebufferSeconds,
+		StartupErrorCode: row.StartupErrorCode, TerminationReason: row.TerminationReason,
+		TerminatedBy: row.TerminatedBy, EgressBytes: row.EgressBytes,
 	}
 }

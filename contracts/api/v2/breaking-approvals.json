@@ -265,6 +265,97 @@
       "fingerprint": "df524a1a02ca7c2935592d8377fa4d69289e3d1ddb4b1f6747fdd5c10c724447",
       "reason": "Pre-lock additive max_content_rating field on AdminAccountProfile (replace approved_in #0 with PR number).",
       "approved_in": "#0"
+    },
+    {
+      "operation_id": "listAdminPlaybackHistory",
+      "change_id": "response-required-property-added",
+      "fingerprint": "a03cefd5c2a2bbe885b0b9ac0e90c8619ab0bc521ef5eeefe94aa2a937a1cc5a",
+      "reason": "Pre-lock additive nullable rebuffer_count field on AdminPlaybackHistoryEntry (replace approved_in #0 with PR number).",
+      "approved_in": "#0"
+    },
+    {
+      "operation_id": "listAdminPlaybackHistory",
+      "change_id": "response-required-property-added",
+      "fingerprint": "6d952a5c8bf3423d62f0b54ebc963c15962204bb4f8e8ca6519a9276a189bed9",
+      "reason": "Pre-lock additive nullable rebuffer_seconds field on AdminPlaybackHistoryEntry (replace approved_in #0 with PR number).",
+      "approved_in": "#0"
+    },
+    {
+      "operation_id": "listAdminPlaybackHistory",
+      "change_id": "response-required-property-added",
+      "fingerprint": "9d29edd774f08511d573c7f76e153046d482df5c626fd81ca4578c7c57a1823e",
+      "reason": "Pre-lock additive nullable startup_error_code field on AdminPlaybackHistoryEntry (replace approved_in #0 with PR number).",
+      "approved_in": "#0"
+    },
+    {
+      "operation_id": "listAdminPlaybackHistory",
+      "change_id": "response-required-property-added",
+      "fingerprint": "9227eca617c91b5ef40d2248edd1a7e23456e8ea96decd1526e6c80568b01ddf",
+      "reason": "Pre-lock additive nullable termination_reason field on AdminPlaybackHistoryEntry (replace approved_in #0 with PR number).",
+      "approved_in": "#0"
+    },
+    {
+      "operation_id": "listAdminPlaybackHistory",
+      "change_id": "response-required-property-added",
+      "fingerprint": "3e2ac1559b9cd26bc55cc31e14cf073a6cfd1bee3cbb628affe0b63b1ad52522",
+      "reason": "Pre-lock additive nullable terminated_by field on AdminPlaybackHistoryEntry (replace approved_in #0 with PR number).",
+      "approved_in": "#0"
+    },
+    {
+      "operation_id": "listAdminPlaybackHistory",
+      "change_id": "response-required-property-added",
+      "fingerprint": "6a727623fa9d2f0691245da985f869645d907e325ca40fee49d92d51b3bd3454",
+      "reason": "Pre-lock additive nullable egress_bytes field on AdminPlaybackHistoryEntry (replace approved_in #0 with PR number).",
+      "approved_in": "#0"
+    },
+    {
+      "operation_id": "getAdminPlaybackHistoryEntry",
+      "change_id": "response-required-property-added",
+      "fingerprint": "61f23b9c39f729d9aece8c4992d1e78c40229fd0c8ab80d435108065459c087d",
+      "reason": "Pre-lock additive nullable rebuffer_count field on AdminPlaybackHistoryEntry (replace approved_in #0 with PR number).",
+      "approved_in": "#0"
+    },
+    {
+      "operation_id": "getAdminPlaybackHistoryEntry",
+      "change_id": "response-required-property-added",
+      "fingerprint": "e145b449f9d332b3d7e897f8d78ff4113b85e286bddbc9bcdae3357303fe89cc",
+      "reason": "Pre-lock additive nullable rebuffer_seconds field on AdminPlaybackHistoryEntry (replace approved_in #0 with PR number).",
+      "approved_in": "#0"
+    },
+    {
+      "operation_id": "getAdminPlaybackHistoryEntry",
+      "change_id": "response-required-property-added",
+      "fingerprint": "a333cbeb058d567358bcec7236c17df44641c36658088d0127b7214f0606035f",
+      "reason": "Pre-lock additive nullable startup_error_code field on AdminPlaybackHistoryEntry (replace approved_in #0 with PR number).",
+      "approved_in": "#0"
+    },
+    {
+      "operation_id": "getAdminPlaybackHistoryEntry",
+      "change_id": "response-required-property-added",
+      "fingerprint": "d9f57344a1e367e31246c19bba38fded3203ad8e9d75c0ae4a22e67c8b0f9cea",
+      "reason": "Pre-lock additive nullable termination_reason field on AdminPlaybackHistoryEntry (replace approved_in #0 with PR number).",
+      "approved_in": "#0"
+    },
+    {
+      "operation_id": "getAdminPlaybackHistoryEntry",
+      "change_id": "response-required-property-added",
+      "fingerprint": "d912a707947d12b1b5a6128b95952e634ea41f9f0baf8e65a2ac5c04a18958c1",
+      "reason": "Pre-lock additive nullable terminated_by field on AdminPlaybackHistoryEntry (replace approved_in #0 with PR number).",
+      "approved_in": "#0"
+    },
+    {
+      "operation_id": "getAdminPlaybackHistoryEntry",
+      "change_id": "response-required-property-added",
+      "fingerprint": "3bbcd8f78f895ab6ac70f1282e3310e392cc6b8d1e05d75c9dd6b51ffceb88fe",
+      "reason": "Pre-lock additive nullable egress_bytes field on AdminPlaybackHistoryEntry (replace approved_in #0 with PR number).",
+      "approved_in": "#0"
+    },
+    {
+      "operation_id": "getAdminPlaybackHistoryCapabilities",
+      "change_id": "response-required-property-added",
+      "fingerprint": "3c36e8024e26b6337ad2caeb84e26498166093c6a94d5a75d9fb065e5e3d5245",
+      "reason": "Pre-lock additive telemetry_enrichments capability flag on AdminPlaybackHistoryCapabilities (replace approved_in #0 with PR number).",
+      "approved_in": "#0"
     }
   ]
 }

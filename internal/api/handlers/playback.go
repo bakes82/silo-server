@@ -225,7 +225,8 @@ type PlaybackHandler struct {
 	// SourceGrants grants transcode nodes the source of each start and move;
 	// nil sends none.
 	SourceGrants    nodesource.FileGranter
-	StreamTelemetry *streamtelemetry.Registry // local observation-only telemetry
+	StreamTelemetry          *streamtelemetry.Registry  // local observation-only telemetry
+	StreamTelemetryViewCache *streamtelemetry.ViewCache // optional merged egress cache for distributed nodes
 	// StreamDeny revokes a session's stream tokens before they expire (see
 	// docs/architecture/restart-resilient-playback.md). Nil-safe: without Redis
 	// a stopped session keeps serving from a valid token until the token expires.
@@ -1472,11 +1473,42 @@ func (h *PlaybackHandler) buildAdminHistoryEntry(
 		RoutingEgress:          session.RoutingEgress,
 		RoutingEgressNodeID:    session.RoutingEgressNodeID,
 		RouteFactsRecorded:     true,
+		EgressBytes:            h.sessionEgressBytes(ctx, session.ID),
 	}
 	// The decisions the live admin row showed for the transport the play
 	// ended on.
 	entry.VideoDecision, entry.AudioDecision = sessionComponentDecision(string(session.PlayMethod), session.TranscodeAudio, session.TargetVideoCodec)
 	return entry, nil
+}
+
+// sessionEgressBytes snapshots the viewer-egress byte total observed for
+// sessionID from local stream telemetry and, when wired, the merged global
+// view cache (covering offloaded proxy/transcode nodes). Returns nil when
+// stream telemetry is disabled or neither source observed viewer egress.
+func (h *PlaybackHandler) sessionEgressBytes(ctx context.Context, sessionID string) *int64 {
+	if h == nil || sessionID == "" {
+		return nil
+	}
+	var best int64
+	var ok bool
+	if h.StreamTelemetry != nil {
+		if localBytes, seen := h.StreamTelemetry.SessionViewerBytesAccepted(sessionID); seen {
+			best, ok = localBytes, true
+		}
+	}
+	if h.StreamTelemetryViewCache != nil {
+		if view, status := h.StreamTelemetryViewCache.SessionEgress(ctx); status.Available {
+			if seg, found := view.Sessions[sessionID]; found && !seg.Degraded {
+				if !ok || seg.Bytes > best {
+					best, ok = seg.Bytes, true
+				}
+			}
+		}
+	}
+	if !ok {
+		return nil
+	}
+	return &best
 }
 
 func (h *PlaybackHandler) syncSessionsNow(ctx context.Context, reason string) {
@@ -1645,6 +1677,14 @@ func (h *PlaybackHandler) recordAdminEnd(ctx context.Context, session *playback.
 		return nil
 	}
 	entry.EndReason = reason
+	if reason == PlaybackEndTerminated {
+		meta := terminationMetaFrom(ctx)
+		entry.TerminationReason = meta.Reason
+		entry.TerminatedBy = meta.By
+		if entry.TerminatedBy == "" {
+			entry.TerminatedBy = PlaybackTerminatedByAdminStop
+		}
+	}
 	entry.SubtitleAt = subtitleAt
 	// The sweep reads the route facts from the same row as the subtitle.
 	entry.RouteFactsAt = subtitleAt

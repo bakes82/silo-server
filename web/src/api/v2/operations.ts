@@ -317,6 +317,7 @@ export const v2Operations = {
   "GET /api/v2/admin/requests": "listAdminRequests",
   "GET /api/v2/admin/requests/capabilities": "getAdminRequestCapabilities",
   "GET /api/v2/admin/requests/counts": "getAdminRequestCounts",
+  "GET /api/v2/admin/requests/media-detail/{media_type}/{tmdb_id}": "getAdminRequestMediaDetail",
   "GET /api/v2/admin/requests/{id}/events": "listAdminRequestEvents",
   "GET /api/v2/admin/requests/{id}/poster": "getAdminRequestPoster",
   "GET /api/v2/admin/sections": "listAdminSections",

@@ -39,6 +39,7 @@ func insightsTestPool(t *testing.T) *pgxpool.Pool {
 	tables := []string{
 		"users", "media_folders", "media_items", "episodes", "media_item_libraries",
 		"media_files", "stream_nodes", "admin_playback_history", "playback_sessions_sync",
+		"playback_plan_outcomes",
 		"dashboard_metric_samples", "dashboard_node_egress_samples",
 		"dashboard_metric_daily", "dashboard_node_egress_daily", "ai_usage_daily",
 	}
