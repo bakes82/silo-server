@@ -144,6 +144,14 @@ type AdminPlaybackHistoryRow struct {
 	SourceVideoRangeType *string
 	LibraryID            *int
 	LibraryName          *string
+	// Telemetry enrichments captured on finalization or aggregated from
+	// player-reported playback_plan_outcomes. Nil when unknown/unreported.
+	RebufferCount     *int
+	RebufferSeconds   *float64
+	StartupErrorCode  *string
+	TerminationReason *string
+	TerminatedBy      *string
+	EgressBytes       *int64
 }
 
 // AdminPlaybackHistoryPage is one keyset page plus whether more rows follow.
@@ -359,7 +367,13 @@ const adminPlaybackHistorySelectSQL = `
 		mf.hdr,
 		NULLIF(BTRIM(COALESCE(mf.video_tracks->0->>'video_range_type', '')), ''),
 		mf.media_folder_id::integer,
-		NULLIF(BTRIM(COALESCE(lib.name, '')), '')
+		NULLIF(BTRIM(COALESCE(lib.name, '')), ''),
+		COALESCE(h.rebuffer_count, po.rebuffer_count),
+		COALESCE(h.rebuffer_seconds, po.rebuffer_seconds),
+		COALESCE(NULLIF(BTRIM(COALESCE(h.startup_error_code, '')), ''), po.startup_error_code),
+		NULLIF(BTRIM(COALESCE(h.termination_reason, '')), ''),
+		NULLIF(BTRIM(COALESCE(h.terminated_by, '')), ''),
+		h.egress_bytes
 	FROM admin_playback_history h
 	LEFT JOIN users u ON u.id = h.user_id
 	LEFT JOIN media_items mi ON mi.content_id = h.media_item_id
@@ -368,7 +382,18 @@ const adminPlaybackHistorySelectSQL = `
 	LEFT JOIN media_files mf ON mf.id = COALESCE(h.effective_media_file_id, h.media_file_id)
 	LEFT JOIN media_folders lib ON lib.id = mf.media_folder_id
 	LEFT JOIN stream_nodes exec_node ON exec_node.id = h.routing_execution_node_id
-	LEFT JOIN stream_nodes egress_node ON egress_node.id = h.routing_egress_node_id`
+	LEFT JOIN stream_nodes egress_node ON egress_node.id = h.routing_egress_node_id
+	LEFT JOIN LATERAL (
+		SELECT
+			CASE WHEN bool_or(p.first_frame OR p.failed OR p.summaries > 0 OR p.unverified_summaries > 0)
+				THEN COALESCE(SUM(p.stall_count), 0)::integer END AS rebuffer_count,
+			CASE WHEN bool_or(p.first_frame OR p.failed OR p.summaries > 0 OR p.unverified_summaries > 0)
+				THEN ROUND((COALESCE(SUM(p.stall_total_ms), 0)::double precision / 1000.0)::numeric, 3)::double precision END AS rebuffer_seconds,
+			CASE WHEN NOT COALESCE(bool_or(p.first_frame), FALSE) AND COALESCE(bool_or(p.failed), FALSE)
+				THEN MIN(NULLIF(BTRIM(p.failure_classification), '')) FILTER (WHERE p.failed) END AS startup_error_code
+		FROM playback_plan_outcomes p
+		WHERE p.session_id = h.session_id
+	) po ON TRUE`
 
 func applySelectedHistoryAudioTrack(row *AdminPlaybackHistoryRow, audioTrackIndex *int, audioTracksJSON string) {
 	if audioTrackIndex == nil || audioTracksJSON == "" || audioTracksJSON == "[]" {
@@ -414,6 +439,8 @@ func scanAdminPlaybackHistoryRow(rows pgx.Rows) (AdminPlaybackHistoryRow, error)
 		&row.SourceVideoCodec, &row.SourceResolution, &row.SourceAudioCodec,
 		&row.SourceAudioChannels, &audioTrackIndex, &audioTracksJSON, &row.SourceContainer, &row.SourceBitrateKbps,
 		&row.SourceHDR, &row.SourceVideoRangeType, &row.LibraryID, &row.LibraryName,
+		&row.RebufferCount, &row.RebufferSeconds, &row.StartupErrorCode,
+		&row.TerminationReason, &row.TerminatedBy, &row.EgressBytes,
 	); err != nil {
 		return row, err
 	}

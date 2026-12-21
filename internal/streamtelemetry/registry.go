@@ -525,6 +525,47 @@ func (r *Registry) Stop(ctx context.Context) error {
 
 func (r *Registry) Sweep() Snapshot { return r.sweep(now()) }
 
+// SessionViewerBytesAccepted returns the total viewer-egress bytes accepted by
+// this process for sessionID, including in-flight observations not yet folded
+// by a sweep, and excluding internal relay hops. ok is false when telemetry is
+// disabled, sessionID has not been observed on any viewer-egress route here,
+// or route tracking overflowed (so the sum could be low).
+func (r *Registry) SessionViewerBytesAccepted(sessionID string) (int64, bool) {
+	if !r.Enabled() || sessionID == "" {
+		return 0, false
+	}
+	shard := r.shard(sessionID)
+	shard.RLock()
+	s := shard.sessions[sessionID]
+	if s == nil {
+		shard.RUnlock()
+		return 0, false
+	}
+	s.mu.Lock()
+	shard.RUnlock()
+	defer s.mu.Unlock()
+	if s.routesOverflowed {
+		return 0, false
+	}
+	var total int64
+	var seen bool
+	for _, activity := range s.routes {
+		if activity.Role != RoleViewerEgress {
+			continue
+		}
+		seen = true
+		total = saturatingAdd(total, activity.BytesFolded)
+	}
+	for _, obs := range s.observations {
+		if obs.route.Role != RoleViewerEgress {
+			continue
+		}
+		seen = true
+		total = saturatingAdd(total, obs.BytesAccepted())
+	}
+	return total, seen
+}
+
 func (r *Registry) sweep(sweepStart time.Time) Snapshot {
 	for i := range r.shards {
 		shard := &r.shards[i]

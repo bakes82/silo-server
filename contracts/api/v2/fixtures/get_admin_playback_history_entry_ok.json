@@ -63,5 +63,11 @@
   "source_hdr": true,
   "source_video_range_type": "HDR10",
   "library_id": "1",
-  "library_name": "Movies"
+  "library_name": "Movies",
+  "rebuffer_count": 2,
+  "rebuffer_seconds": 3.5,
+  "startup_error_code": null,
+  "termination_reason": null,
+  "terminated_by": null,
+  "egress_bytes": 285000000
 }

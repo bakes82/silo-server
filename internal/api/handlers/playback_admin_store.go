@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -38,6 +40,56 @@ const (
 
 // PlaybackEndReasons lists every reason in its published order.
 var PlaybackEndReasons = []PlaybackEndReason{PlaybackEndStopped, PlaybackEndTerminated, PlaybackEndExpired, PlaybackEndAborted, PlaybackEndReplaced}
+
+// Canonical terminated_by classifications recorded when end_reason is
+// "terminated".
+const (
+	PlaybackTerminatedByVIPPreemption = "vip_preemption"
+	PlaybackTerminatedByAdminStop     = "admin_stop"
+	PlaybackTerminatedBySessionRevoke = "session_revoke"
+)
+
+const maxTerminationReasonRunes = 256
+
+type playbackTerminationMeta struct {
+	Reason string
+	By     string
+}
+
+type playbackTerminationMetaKey struct{}
+
+// withTerminationMeta attaches server-side termination metadata to ctx so
+// history finalization records why and by what mechanism a session was
+// terminated without altering existing handler signatures.
+func withTerminationMeta(ctx context.Context, reason, by string) context.Context {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	return context.WithValue(ctx, playbackTerminationMetaKey{}, playbackTerminationMeta{
+		Reason: normalizeTerminationReason(reason),
+		By:     strings.TrimSpace(by),
+	})
+}
+
+func terminationMetaFrom(ctx context.Context) playbackTerminationMeta {
+	if ctx == nil {
+		return playbackTerminationMeta{}
+	}
+	meta, _ := ctx.Value(playbackTerminationMetaKey{}).(playbackTerminationMeta)
+	return meta
+}
+
+func normalizeTerminationReason(raw string) string {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return ""
+	}
+	runes := []rune(trimmed)
+	if len(runes) > maxTerminationReasonRunes {
+		return string(runes[:maxTerminationReasonRunes])
+	}
+	return trimmed
+}
 
 // userInitiated reports a stop someone asked for, the viewer or an
 // administrator. It retires the session for good: its recovery card is
@@ -114,6 +166,14 @@ type AdminPlaybackHistoryEntry struct {
 	// before EndedAt; a sweep reads them from the same row as the subtitle.
 	// Zero is EndedAt.
 	RouteFactsAt time.Time
+	// Optional telemetry enrichments captured at finalization or supplied
+	// alongside playback history. All nil/empty when unknown or unavailable.
+	RebufferCount     *int
+	RebufferSeconds   *float64
+	StartupErrorCode  string
+	TerminationReason string
+	TerminatedBy      string
+	EgressBytes       *int64
 }
 
 // subtitleAt is when the entry's subtitle was last known to be showing.
@@ -220,14 +280,20 @@ func historyBatch(entry AdminPlaybackHistoryEntry) *pgx.Batch {
 			 adaptation_reasons, reporting_node, stream_location, compat_origin,
 			 routing_execution, routing_execution_node_id, routing_egress, routing_egress_node_id,
 			 route_facts_recorded, effective_media_file_id, audio_track_index,
-			 routing_execution_node_name, routing_egress_node_name, subtitle_at, route_facts_at)
+			 routing_execution_node_name, routing_egress_node_name, subtitle_at, route_facts_at,
+			 rebuffer_count, rebuffer_seconds, startup_error_code,
+			 termination_reason, terminated_by, egress_bytes)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13::inet, $14, $15, $16, $17, $18, $19,
 			$20, $21, $22, $23, $24, $25, $26::text, CASE WHEN $26::text IS NOT NULL THEN $9::timestamptz END, $27,
 			$28, $29, $30, $31, $32, $33, $34, $35, $36, $37, $38, $39, $40, $41, $42, $43, $44, $45,
 			$46, $47,
 			COALESCE(NULLIF(BTRIM($48::text), ''), (SELECT NULLIF(BTRIM(name), '') FROM stream_nodes WHERE id = $42)),
 			COALESCE(NULLIF(BTRIM($49::text), ''), (SELECT NULLIF(BTRIM(name), '') FROM stream_nodes WHERE id = $44)),
-			$50::timestamptz, CASE WHEN $45 THEN $51::timestamptz END)
+			$50::timestamptz, CASE WHEN $45 THEN $51::timestamptz END,
+			$52, $53, $54,
+			CASE WHEN $26::text = 'terminated' THEN $55 END,
+			CASE WHEN $26::text = 'terminated' THEN $56 END,
+			$57)
 		ON CONFLICT (session_id) DO UPDATE SET
 			play_method = CASE WHEN `+routeSnapshotReplace+` AND EXCLUDED.play_method <> ''
 				THEN EXCLUDED.play_method ELSE admin_playback_history.play_method END,
@@ -282,7 +348,23 @@ func historyBatch(entry AdminPlaybackHistoryEntry) *pgx.Batch {
 			routing_egress_node_id = CASE WHEN `+routeSnapshotReplace+` THEN EXCLUDED.routing_egress_node_id ELSE admin_playback_history.routing_egress_node_id END,
 			routing_egress_node_name = CASE WHEN `+routeSnapshotReplace+` THEN EXCLUDED.routing_egress_node_name ELSE admin_playback_history.routing_egress_node_name END,
 			route_facts_at = CASE WHEN `+routeSnapshotReplace+` THEN EXCLUDED.route_facts_at ELSE admin_playback_history.route_facts_at END,
-			route_facts_recorded = admin_playback_history.route_facts_recorded OR EXCLUDED.route_facts_recorded
+			route_facts_recorded = admin_playback_history.route_facts_recorded OR EXCLUDED.route_facts_recorded,
+			rebuffer_count = CASE
+				WHEN EXCLUDED.rebuffer_count IS NULL THEN admin_playback_history.rebuffer_count
+				WHEN `+laterStretch+` THEN COALESCE(admin_playback_history.rebuffer_count, 0) + EXCLUDED.rebuffer_count
+				WHEN admin_playback_history.rebuffer_count IS NULL THEN EXCLUDED.rebuffer_count
+				ELSE GREATEST(admin_playback_history.rebuffer_count, EXCLUDED.rebuffer_count) END,
+			rebuffer_seconds = CASE
+				WHEN EXCLUDED.rebuffer_seconds IS NULL THEN admin_playback_history.rebuffer_seconds
+				WHEN `+laterStretch+` THEN COALESCE(admin_playback_history.rebuffer_seconds, 0) + EXCLUDED.rebuffer_seconds
+				WHEN admin_playback_history.rebuffer_seconds IS NULL THEN EXCLUDED.rebuffer_seconds
+				ELSE GREATEST(admin_playback_history.rebuffer_seconds, EXCLUDED.rebuffer_seconds) END,
+			startup_error_code = COALESCE(admin_playback_history.startup_error_code, EXCLUDED.startup_error_code),
+			egress_bytes = CASE
+				WHEN EXCLUDED.egress_bytes IS NULL THEN admin_playback_history.egress_bytes
+				WHEN `+laterStretch+` THEN COALESCE(admin_playback_history.egress_bytes, 0) + EXCLUDED.egress_bytes
+				WHEN admin_playback_history.egress_bytes IS NULL THEN EXCLUDED.egress_bytes
+				ELSE GREATEST(admin_playback_history.egress_bytes, EXCLUDED.egress_bytes) END
 		WHERE `+watchAdvanced+`
 			OR (EXCLUDED.route_facts_recorded AND NOT admin_playback_history.route_facts_recorded)
 			-- Newer route facts, even unchanged ones, so route_facts_at keeps
@@ -340,6 +422,12 @@ func historyBatch(entry AdminPlaybackHistoryEntry) *pgx.Batch {
 		nullableString(entry.RoutingEgressNodeName),
 		entry.subtitleAt(),
 		entry.routeFactsAt(),
+		nullableNonNegIntPtr(entry.RebufferCount),
+		nullableNonNegFloat64Ptr(entry.RebufferSeconds),
+		nullableString(entry.StartupErrorCode),
+		nullableString(normalizeTerminationReason(entry.TerminationReason)),
+		nullableString(strings.TrimSpace(entry.TerminatedBy)),
+		nullableNonNegInt64Ptr(entry.EgressBytes),
 	)
 	queueHistoryFacts(batch, entry)
 	return batch
@@ -551,6 +639,20 @@ func nullableNonNegIntPtr(value *int) any {
 	return *value
 }
 
+func nullableNonNegInt64Ptr(value *int64) any {
+	if value == nil || *value < 0 {
+		return nil
+	}
+	return *value
+}
+
+func nullableNonNegFloat64Ptr(value *float64) any {
+	if value == nil || math.IsNaN(*value) || math.IsInf(*value, 0) || *value < 0 {
+		return nil
+	}
+	return *value
+}
+
 func nullableStringSlice(values []string) any {
 	if len(values) == 0 {
 		return nil
@@ -611,7 +713,19 @@ func queueHistoryFacts(batch *pgx.Batch, entry AdminPlaybackHistoryEntry) {
 			route_facts_at = CASE WHEN `+backfillRoute+` THEN $34::timestamptz ELSE route_facts_at END,
 			route_facts_recorded = route_facts_recorded OR $27,
 			subtitle = CASE WHEN `+laterSubtitle+` THEN $32::jsonb ELSE subtitle END,
-			subtitle_at = CASE WHEN `+laterSubtitle+` THEN $33::timestamptz ELSE subtitle_at END
+			subtitle_at = CASE WHEN `+laterSubtitle+` THEN $33::timestamptz ELSE subtitle_at END,
+			rebuffer_count = CASE WHEN $35::integer IS NOT NULL AND (rebuffer_count IS NULL OR $35::integer > rebuffer_count) THEN $35::integer ELSE rebuffer_count END,
+			rebuffer_seconds = CASE WHEN $36::double precision IS NOT NULL AND (rebuffer_seconds IS NULL OR $36::double precision > rebuffer_seconds) THEN $36::double precision ELSE rebuffer_seconds END,
+			startup_error_code = COALESCE(startup_error_code, $37),
+			termination_reason = CASE
+				WHEN `+laterReason+` THEN CASE WHEN $8::text = 'terminated' THEN COALESCE($38::text, CASE WHEN end_reason = 'terminated' THEN termination_reason END) ELSE NULL END
+				WHEN end_reason = 'terminated' AND termination_reason IS NULL AND $38::text IS NOT NULL THEN $38::text
+				ELSE termination_reason END,
+			terminated_by = CASE
+				WHEN `+laterReason+` THEN CASE WHEN $8::text = 'terminated' THEN COALESCE($39::text, CASE WHEN end_reason = 'terminated' THEN terminated_by END) ELSE NULL END
+				WHEN end_reason = 'terminated' AND terminated_by IS NULL AND $39::text IS NOT NULL THEN $39::text
+				ELSE terminated_by END,
+			egress_bytes = CASE WHEN $40::bigint IS NOT NULL AND (egress_bytes IS NULL OR $40::bigint > egress_bytes) THEN $40::bigint ELSE egress_bytes END
 		WHERE session_id = $1 AND (
 			(device_id IS NULL AND $2::text IS NOT NULL)
 			OR (device_platform IS NULL AND $3::text IS NOT NULL)
@@ -619,9 +733,16 @@ func queueHistoryFacts(batch *pgx.Batch, entry AdminPlaybackHistoryEntry) {
 			OR (client_version IS NULL AND $5::text IS NOT NULL)
 			OR (video_decision IS NULL AND $6::text IS NOT NULL)
 			OR (audio_decision IS NULL AND $7::text IS NOT NULL)
-			OR (`+laterReason+` AND (end_reason IS DISTINCT FROM $8 OR end_reason_at IS DISTINCT FROM $9::timestamptz))
+			OR (`+laterReason+` AND (end_reason IS DISTINCT FROM $8 OR end_reason_at IS DISTINCT FROM $9::timestamptz
+				OR ($8::text = 'terminated' AND ((termination_reason IS NULL AND $38::text IS NOT NULL) OR (terminated_by IS NULL AND $39::text IS NOT NULL)))
+				OR ($8::text <> 'terminated' AND (termination_reason IS NOT NULL OR terminated_by IS NOT NULL))))
+			OR (end_reason = 'terminated' AND ((termination_reason IS NULL AND $38::text IS NOT NULL) OR (terminated_by IS NULL AND $39::text IS NOT NULL)))
 			OR `+backfillRoute+`
-			OR (`+laterSubtitle+` AND (subtitle IS DISTINCT FROM $32::jsonb OR subtitle_at IS DISTINCT FROM $33::timestamptz)))
+			OR (`+laterSubtitle+` AND (subtitle IS DISTINCT FROM $32::jsonb OR subtitle_at IS DISTINCT FROM $33::timestamptz))
+			OR ($35::integer IS NOT NULL AND (rebuffer_count IS NULL OR $35::integer > rebuffer_count))
+			OR ($36::double precision IS NOT NULL AND (rebuffer_seconds IS NULL OR $36::double precision > rebuffer_seconds))
+			OR (startup_error_code IS NULL AND $37::text IS NOT NULL)
+			OR ($40::bigint IS NOT NULL AND (egress_bytes IS NULL OR $40::bigint > egress_bytes)))
 	`,
 		entry.SessionID,
 		nullableString(entry.DeviceID),
@@ -657,5 +778,11 @@ func queueHistoryFacts(batch *pgx.Batch, entry AdminPlaybackHistoryEntry) {
 		entry.Subtitle,
 		entry.subtitleAt(),
 		entry.routeFactsAt(),
+		nullableNonNegIntPtr(entry.RebufferCount),
+		nullableNonNegFloat64Ptr(entry.RebufferSeconds),
+		nullableString(entry.StartupErrorCode),
+		nullableString(normalizeTerminationReason(entry.TerminationReason)),
+		nullableString(strings.TrimSpace(entry.TerminatedBy)),
+		nullableNonNegInt64Ptr(entry.EgressBytes),
 	)
 }
