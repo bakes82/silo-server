@@ -65,7 +65,12 @@ func (l *profileCapturingIdentityLookup) LookupIdentity(
 	_ context.Context, _ int, profileID string,
 ) (UserIdentity, error) {
 	l.profileID = profileID
-	return UserIdentity{Username: "alice", ProfileName: "Living Room"}, nil
+	return UserIdentity{
+		Username:            "alice",
+		ProfileName:         "Living Room",
+		AccessGroupID:       new(int64(12)),
+		ParentAccessGroupID: new(int64(4)),
+	}, nil
 }
 
 func TestHTTPProxyUsesLaunchProfileWithoutRequestHeader(t *testing.T) {
@@ -89,7 +94,9 @@ func TestHTTPProxyUsesLaunchProfileWithoutRequestHeader(t *testing.T) {
 	}
 	if client.request == nil || client.request.Headers["X-Silo-Theme"] != "dark" ||
 		client.request.Headers["X-Silo-Profile-Name"] != "Living Room" ||
-		client.request.Headers["X-Silo-Profile-Id"] != "profile-1" {
+		client.request.Headers["X-Silo-Profile-Id"] != "profile-1" ||
+		client.request.Headers["X-Silo-Access-Group-Id"] != "12" ||
+		client.request.Headers["X-Silo-Parent-Access-Group-Id"] != "4" {
 		t.Fatalf("forwarded request = %#v", client.request)
 	}
 }

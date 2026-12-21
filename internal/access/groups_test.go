@@ -64,6 +64,7 @@ func TestApplyGroupPolicyRules(t *testing.T) {
 		AudioTranscodeAllowed:    true,
 		MaxStreams:               4,
 		MaxTranscodes:            1,
+		AccessGroupID:            9,
 		Permissions:              nil,
 		RequestsAllowed:          false,
 	}
@@ -356,6 +357,7 @@ func TestApplyGroupPolicyAdminOverridesStillRestrict(t *testing.T) {
 // any limit, and narrower values never do.
 func TestWiderThan(t *testing.T) {
 	limit := EffectiveUserPolicy{LibraryIDs: []int{1, 2}, MaxPlaybackQuality: "1080p", MaxStreams: 2, MaxTranscodes: 1,
+		GroupMaxStreams: 6, GroupMaxTranscodes: 2,
 		MaxRemoteStreamBitrateKbps: 8000, MaxLocalStreamBitrateKbps: 0, MaxProfiles: 3, Permissions: []string{"marker_edit"}, RequestsAllowed: true}
 	cases := []struct {
 		name   string
@@ -372,6 +374,8 @@ func TestWiderThan(t *testing.T) {
 		{"quality ceiling lifted", func(p *EffectiveUserPolicy) { p.MaxPlaybackQuality = "" }, []string{"max_playback_quality"}},
 		{"quality ceiling raised", func(p *EffectiveUserPolicy) { p.MaxPlaybackQuality = "4K" }, []string{"max_playback_quality"}},
 		{"stream cap lifted", func(p *EffectiveUserPolicy) { p.MaxStreams = 0 }, []string{"max_streams"}},
+		{"group stream pool lifted", func(p *EffectiveUserPolicy) { p.GroupMaxStreams = 0 }, []string{"group_max_streams"}},
+		{"group transcode pool raised", func(p *EffectiveUserPolicy) { p.GroupMaxTranscodes = 3 }, []string{"group_max_transcodes"}},
 		{"bitrate cap raised", func(p *EffectiveUserPolicy) { p.MaxRemoteStreamBitrateKbps = 9000 }, []string{"max_remote_stream_bitrate_kbps"}},
 		{"more profiles", func(p *EffectiveUserPolicy) { p.MaxProfiles = 4 }, []string{"max_profiles"}},
 		{"downloads allowed", func(p *EffectiveUserPolicy) { p.DownloadAllowed = true }, []string{"download_allowed"}},
@@ -393,5 +397,61 @@ func TestWiderThan(t *testing.T) {
 	}
 	if got := WiderThan(EffectiveUserPolicy{LibraryIDs: []int{5}}, EffectiveUserPolicy{}); len(got) != 0 {
 		t.Fatalf("an unrestricted limit has nothing to widen: %+v", got)
+	}
+}
+
+func TestApplyGroupPolicy_GroupStreamPools(t *testing.T) {
+	group := &GroupPolicy{
+		ID:                 42,
+		MaxStreams:         2,
+		MaxTranscodes:      1,
+		GroupMaxStreams:    6,
+		GroupMaxTranscodes: 2,
+		MaxProfiles:        5,
+	}
+
+	userOverride := 1
+	regular := &models.User{ID: 10, Role: models.RoleUser, MaxStreams: &userOverride}
+	gotRegular := ApplyGroupPolicy(regular, group)
+	if gotRegular.MaxStreams != 1 {
+		t.Fatalf("regular user MaxStreams = %d, want 1", gotRegular.MaxStreams)
+	}
+	if gotRegular.AccessGroupID != 42 || gotRegular.GroupMaxStreams != 6 || gotRegular.GroupMaxTranscodes != 2 {
+		t.Fatalf("regular user group pool = (%d, %d, %d), want (42, 6, 2)",
+			gotRegular.AccessGroupID, gotRegular.GroupMaxStreams, gotRegular.GroupMaxTranscodes)
+	}
+
+	admin := &models.User{ID: 1, Role: models.RoleAdmin}
+	gotAdmin := ApplyGroupPolicy(admin, group)
+	if gotAdmin.AccessGroupID != 0 || gotAdmin.GroupMaxStreams != 0 || gotAdmin.GroupMaxTranscodes != 0 {
+		t.Fatalf("admin should ignore group pool limits, got (%d, %d, %d)",
+			gotAdmin.AccessGroupID, gotAdmin.GroupMaxStreams, gotAdmin.GroupMaxTranscodes)
+	}
+}
+
+func TestValidateGroupStreamPoolLimits(t *testing.T) {
+	cases := []struct {
+		name                                                           string
+		maxStreams, maxTranscodes, groupMaxStreams, groupMaxTranscodes int
+		wantErr                                                        bool
+	}{
+		{"all unlimited", 0, 0, 0, 0, false},
+		{"per-account unlimited under group pool", 0, 0, 3, 1, false},
+		{"per-account equal to group pool", 3, 1, 3, 1, false},
+		{"per-account below group pool", 1, 1, 5, 2, false},
+		{"per-account streams without group pool", 4, 2, 0, 0, false},
+		{"per-account streams exceed group pool", 4, 0, 2, 0, true},
+		{"per-account transcodes exceed group pool", 0, 3, 0, 2, true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			err := ValidateGroupStreamPoolLimits(tc.maxStreams, tc.maxTranscodes, tc.groupMaxStreams, tc.groupMaxTranscodes)
+			if tc.wantErr && err == nil {
+				t.Fatalf("expected ErrGroupInvalidStreamPool, got nil")
+			}
+			if !tc.wantErr && err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+		})
 	}
 }

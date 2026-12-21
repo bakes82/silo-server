@@ -28,8 +28,14 @@ function legacy(group: Group, memberCount = 0): AccessGroup {
   return {
     ...group,
     id: numericID(group.id),
+    parent_group_id: group.parent_group_id ? numericID(group.parent_group_id) : null,
     library_ids: group.library_ids?.map(numericID) ?? null,
     allowed_permissions: group.allowed_permissions ?? null,
+    group_max_streams: group.group_max_streams ?? 0,
+    group_max_transcodes: group.group_max_transcodes ?? 0,
+    stream_priority: group.stream_priority ?? 0,
+    group_eviction_policy: group.group_eviction_policy ?? "none",
+    group_evict_paused_first: group.group_evict_paused_first ?? true,
     member_count: memberCount,
   };
 }
@@ -41,6 +47,8 @@ function strongTag(value: string | null) {
 function wire(body: AccessGroupInput): V2Body<"POST /api/v2/admin/access-groups"> {
   return {
     ...body,
+    parent_group_id:
+      body.parent_group_id == null ? body.parent_group_id : String(body.parent_group_id),
     library_ids: body.library_ids == null ? body.library_ids : body.library_ids.map(String),
   };
 }

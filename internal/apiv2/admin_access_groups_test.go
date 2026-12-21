@@ -36,9 +36,16 @@ func (f *fakeAdminAccessGroups) ListAdminAccessGroupsPage(_ context.Context, aft
 	return []access.Group{g}, after == nil, nil
 }
 func (f *fakeAdminAccessGroups) CreateAdminAccessGroup(_ context.Context, in access.CreateGroupInput) (*access.Group, error) {
+	if err := access.ValidateGroupStreamPoolLimits(in.MaxStreams, in.MaxTranscodes, in.GroupMaxStreams, in.GroupMaxTranscodes); err != nil {
+		return nil, err
+	}
 	f.created = in
 	f.writes++
 	g := f.g
+	g.MaxStreams = in.MaxStreams
+	g.MaxTranscodes = in.MaxTranscodes
+	g.GroupMaxStreams = in.GroupMaxStreams
+	g.GroupMaxTranscodes = in.GroupMaxTranscodes
 	return &g, nil
 }
 func (f *fakeAdminAccessGroups) UpdateAdminAccessGroup(_ context.Context, _ int64, in access.UpdateGroupInput, guard access.GroupPrecondition) (*access.Group, error) {
@@ -47,8 +54,27 @@ func (f *fakeAdminAccessGroups) UpdateAdminAccessGroup(_ context.Context, _ int6
 		f.g.Revision++
 		return nil, &access.GroupRevisionConflict{Current: &f.g}
 	}
+	nextMaxStreams, nextMaxTranscodes := f.g.MaxStreams, f.g.MaxTranscodes
+	nextGroupStreams, nextGroupTranscodes := f.g.GroupMaxStreams, f.g.GroupMaxTranscodes
+	if in.MaxStreams != nil {
+		nextMaxStreams = *in.MaxStreams
+	}
+	if in.MaxTranscodes != nil {
+		nextMaxTranscodes = *in.MaxTranscodes
+	}
+	if in.GroupMaxStreams != nil {
+		nextGroupStreams = *in.GroupMaxStreams
+	}
+	if in.GroupMaxTranscodes != nil {
+		nextGroupTranscodes = *in.GroupMaxTranscodes
+	}
+	if err := access.ValidateGroupStreamPoolLimits(nextMaxStreams, nextMaxTranscodes, nextGroupStreams, nextGroupTranscodes); err != nil {
+		return nil, err
+	}
 	f.writes++
 	f.last = in
+	f.g.MaxStreams, f.g.MaxTranscodes = nextMaxStreams, nextMaxTranscodes
+	f.g.GroupMaxStreams, f.g.GroupMaxTranscodes = nextGroupStreams, nextGroupTranscodes
 	f.g.Revision++
 	g := f.g
 	return &g, nil
@@ -106,5 +132,43 @@ func TestAdminAccessGroupAuthenticationPolicy(t *testing.T) {
 				t.Fatal("denied writer reached service")
 			}
 		})
+	}
+}
+
+func TestAdminAccessGroupStreamPoolRoundTripAndValidation(t *testing.T) {
+	f := fixtureAdminAccessGroups()
+	deps := requestDeps(fixtureRequests())
+	deps.AdminAccessGroups = f
+	deps.Auth = apimw.NewAuthMiddleware(nil, nil,
+		fakeAPIKeys{keys: map[string]*models.APIKey{"sa_admin": {ID: 1, UserID: 2}}},
+		fakeUsers{users: map[int]*models.User{2: {ID: 2, Role: "admin", Enabled: true}}},
+	)
+	h := NewHandler(deps)
+	headers := with(bearer("sa_admin"), "If-Match", "*")
+
+	created := do(t, h, http.MethodPost, Prefix+"/admin/access-groups", `{"name":"Family","max_streams":2,"max_transcodes":1,"group_max_streams":5,"group_max_transcodes":2}`, headers)
+	if created.Code != http.StatusCreated {
+		t.Fatalf("create = %d %s, want 201", created.Code, created.Body.String())
+	}
+	if f.created.GroupMaxStreams != 5 || f.created.GroupMaxTranscodes != 2 {
+		t.Fatalf("created pools = (%d, %d), want (5, 2)", f.created.GroupMaxStreams, f.created.GroupMaxTranscodes)
+	}
+	if !strings.Contains(created.Body.String(), `"group_max_streams":5`) || !strings.Contains(created.Body.String(), `"group_max_transcodes":2`) {
+		t.Fatalf("create body missing group pool fields: %s", created.Body.String())
+	}
+
+	invalidCreate := do(t, h, http.MethodPost, Prefix+"/admin/access-groups", `{"name":"Invalid","max_streams":4,"group_max_streams":2}`, headers)
+	if invalidCreate.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("invalid create = %d %s, want 422", invalidCreate.Code, invalidCreate.Body.String())
+	}
+
+	updated := do(t, h, http.MethodPut, Prefix+"/admin/access-groups/7", `{"max_streams":2,"group_max_streams":4,"group_max_transcodes":1}`, headers)
+	if updated.Code != http.StatusOK {
+		t.Fatalf("update = %d %s, want 200", updated.Code, updated.Body.String())
+	}
+
+	invalidPartialUpdate := do(t, h, http.MethodPut, Prefix+"/admin/access-groups/7", `{"group_max_streams":1}`, headers)
+	if invalidPartialUpdate.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("invalid partial update = %d %s, want 422", invalidPartialUpdate.Code, invalidPartialUpdate.Body.String())
 	}
 }

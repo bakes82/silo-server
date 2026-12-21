@@ -76,16 +76,19 @@ func TestEventsSocketTicketDelegatesLoginOrMonitorKey(t *testing.T) {
 		t.Fatalf("key delegation: %d %s %+v", rec.Code, rec.Body.String(), fake.identity)
 	}
 	before = fake.calls
-	for _, refused := range []map[string]string{bearer("sa_unscoped"), bearer("sa_summary")} {
+	for _, refused := range []map[string]string{bearer("sa_unscoped"), bearer("sa_summary"), bearer("sa_member")} {
 		requireProblem(t, do(t, h, http.MethodPost, path, "", refused), TypePermissionDenied)
 	}
-	rec = do(t, h, http.MethodPost, path, "", with(bearer("sa_member"), "X-Profile-Id", "p-owner"))
+	rec = do(t, h, http.MethodPost, path, "", with(bearer("sa_monitor"), "X-Profile-Id", "p-owner"))
 	if rec.Code != 403 || !strings.Contains(rec.Body.String(), "without a profile") {
 		t.Fatalf("key with a profile: %d %s", rec.Code, rec.Body.String())
 	}
 	if fake.calls != before {
 		t.Fatal("refused key minted")
 	}
+	// An admin-scoped key on a non-admin account is rejected at authentication
+	// even on read-only capability routes.
+	requireProblem(t, do(t, h, http.MethodGet, Prefix+"/events/capabilities", "", bearer("sa_member")), TypePermissionDenied)
 	allowed := func(headers map[string]string) bool {
 		t.Helper()
 		var body struct {
@@ -97,7 +100,7 @@ func TestEventsSocketTicketDelegatesLoginOrMonitorKey(t *testing.T) {
 		}
 		return *body.Allowed
 	}
-	if !allowed(bearer("sa_monitor")) || allowed(with(bearer("sa_monitor"), "X-Profile-Id", "p-owner")) || allowed(bearer("sa_member")) || allowed(bearer("sa_unscoped")) {
+	if !allowed(bearer("sa_monitor")) || allowed(with(bearer("sa_monitor"), "X-Profile-Id", "p-owner")) || allowed(bearer("sa_unscoped")) {
 		t.Fatal("capability allowed does not follow the key")
 	}
 

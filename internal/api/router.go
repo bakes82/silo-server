@@ -913,14 +913,41 @@ func newChiRouter(deps Dependencies) chi.Router {
 		}
 	}
 	if deps.SessionMgr != nil && userRepo != nil {
+		if accessGroupStore != nil {
+			deps.SessionMgr.SetGroupProvider(func(ctx context.Context, ids []int) (map[int]playback.SessionGroup, error) {
+				memberships, err := accessGroupStore.Memberships(ctx, ids)
+				if err != nil {
+					return nil, err
+				}
+				groups := make(map[int]playback.SessionGroup, len(memberships))
+				for id, group := range memberships {
+					groups[id] = playback.SessionGroup{AccessGroupID: group.AccessGroupID, ParentAccessGroupID: group.ParentAccessGroupID, StreamPriority: group.StreamPriority}
+				}
+				return groups, nil
+			})
+		}
+		limitsFromEffective := func(effective access.EffectiveUserPolicy) playback.SessionLimits {
+			return playback.SessionLimits{
+				MaxStreams:                  effective.MaxStreams,
+				MaxTranscodes:               effective.MaxTranscodes,
+				AccessGroupID:               effective.AccessGroupID,
+				GroupMaxStreams:             effective.GroupMaxStreams,
+				GroupMaxTranscodes:          effective.GroupMaxTranscodes,
+				ParentAccessGroupID:         effective.ParentAccessGroupID,
+				ParentGroupMaxStreams:       effective.ParentGroupMaxStreams,
+				ParentGroupMaxTranscodes:    effective.ParentGroupMaxTranscodes,
+				StreamPriority:              effective.StreamPriority,
+				GroupEvictionPolicy:         effective.GroupEvictionPolicy,
+				GroupEvictPausedFirst:       effective.GroupEvictPausedFirst,
+				ParentGroupEvictionPolicy:   effective.ParentGroupEvictionPolicy,
+				ParentGroupEvictPausedFirst: effective.ParentGroupEvictPausedFirst,
+				TranscodingDisabled:         !effective.TranscodeAllowed,
+				AudioTranscodingDisabled:    !effective.AudioTranscodeAllowed,
+			}
+		}
 		deps.SessionMgr.SetLimitProvider(func(ctx context.Context, userID int) (playback.SessionLimits, error) {
 			if effective, ok := access.GetResolvedUserPolicy(ctx, userID); ok {
-				return playback.SessionLimits{
-					MaxStreams:               effective.MaxStreams,
-					MaxTranscodes:            effective.MaxTranscodes,
-					TranscodingDisabled:      !effective.TranscodeAllowed,
-					AudioTranscodingDisabled: !effective.AudioTranscodeAllowed,
-				}, nil
+				return limitsFromEffective(effective), nil
 			}
 			user, err := userRepo.GetByID(ctx, userID)
 			if err != nil {
@@ -930,12 +957,7 @@ func newChiRouter(deps Dependencies) chi.Router {
 			if err != nil {
 				return playback.SessionLimits{}, err
 			}
-			return playback.SessionLimits{
-				MaxStreams:               effective.MaxStreams,
-				MaxTranscodes:            effective.MaxTranscodes,
-				TranscodingDisabled:      !effective.TranscodeAllowed,
-				AudioTranscodingDisabled: !effective.AudioTranscodeAllowed,
-			}, nil
+			return limitsFromEffective(effective), nil
 		})
 		if deps.PolicySystem != nil {
 			deps.SessionMgr.SetAdmissionDecider(policy.NewPlaybackAdmissionDecider(deps.PolicySystem.PDP()))
@@ -1882,6 +1904,9 @@ func newChiRouter(deps Dependencies) chi.Router {
 			}
 		}
 		adminPlaybackControlHandler = handlers.NewAdminPlaybackControlHandler(playbackHandler)
+		deps.SessionMgr.SetEvictionHook(func(ctx context.Context, evicted *playback.Session, reason string) {
+			go playbackHandler.HandlePreemptedSession(context.WithoutCancel(ctx), evicted, reason)
+		})
 		// Administrator commands run on the replica holding the session's
 		// control lane; the relay forwards them there over Redis.
 		if relay := playback.NewControlRelay(realtimeHub, deps.PlaybackControlRedisClient); relay != nil && deps.EventBus != nil {

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/Silo-Server/silo-server/internal/api/handlers"
@@ -453,6 +454,9 @@ func registerInvitations(reg *Registry) {
 		} else if p := invalidEmailProblem(in.Body.Email); p != nil {
 			return nil, p
 		}
+		if scopedAPIKey(ctx) && strings.EqualFold(strings.TrimSpace(in.Body.Role), models.RoleAdmin) {
+			return nil, NewProblem(TypePermissionDenied, "A scoped API key may not create an admin invitation.")
+		}
 		input := invitations.SendInput{Email: in.Body.Email, Delivery: delivery, Role: in.Body.Role, CreateProfile: createProfile, ShowTour: showTour, Note: in.Body.Note, InvitedBy: int64(claimsFrom(ctx).UserID)}
 		if in.Body.AccessGroupID != nil {
 			id, p := invitationID(*in.Body.AccessGroupID)
@@ -491,6 +495,9 @@ func registerInvitations(reg *Registry) {
 		if err != nil {
 			return nil, invitationProblem(err, false)
 		}
+		if scopedAPIKey(ctx) && strings.EqualFold(strings.TrimSpace(prior.Role), models.RoleAdmin) {
+			return nil, NewProblem(TypePermissionDenied, "A scoped API key may not resend an admin invitation.")
+		}
 		if prior.CreateProfile && !svc.SupportsDefaultProfile() {
 			return nil, invitationProblem(auth.ErrTransactionalProfileUnavailable, false)
 		}
@@ -510,6 +517,15 @@ func registerInvitations(reg *Registry) {
 		id, p := invitationID(in.ID)
 		if p != nil {
 			return nil, p
+		}
+		if scopedAPIKey(ctx) {
+			prior, err := svc.GetByID(ctx, id)
+			if err != nil {
+				return nil, invitationProblem(err, false)
+			}
+			if strings.EqualFold(strings.TrimSpace(prior.Role), models.RoleAdmin) {
+				return nil, NewProblem(TypePermissionDenied, "A scoped API key may not revoke an admin invitation.")
+			}
 		}
 		if err := svc.Revoke(ctx, id); err != nil {
 			return nil, invitationProblem(err, false)

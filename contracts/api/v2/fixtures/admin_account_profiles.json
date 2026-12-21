@@ -10,6 +10,8 @@
       "has_pin": true,
       "is_primary": true,
       "is_child": false,
+      "max_content_rating": "",
+      "max_advisory_age": null,
       "last_seen_at": "2026-01-02T03:04:05.678Z"
     },
     {
@@ -21,6 +23,8 @@
       "has_pin": false,
       "is_primary": false,
       "is_child": true,
+      "max_content_rating": "",
+      "max_advisory_age": null,
       "last_seen_at": null
     }
   ],

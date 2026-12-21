@@ -13,6 +13,7 @@ import (
 	"github.com/Silo-Server/silo-server/internal/auth"
 	"github.com/Silo-Server/silo-server/internal/database/pglock"
 	"github.com/Silo-Server/silo-server/internal/models"
+	"github.com/Silo-Server/silo-server/internal/userstore"
 )
 
 // scopedKeyUserRepo records the writes an admin-user handler attempts so a
@@ -256,5 +257,73 @@ func TestUpdateAdminAccountScopedAPIKeyMissingTarget(t *testing.T) {
 	_, err := h.UpdateAdminAccount(apimw.SetClaims(t.Context(), scopedKeyClaims()), repo.user.ID, -1, 0, models.UpdateUserInput{Password: &password})
 	if !auth.IsNotFound(err) || repo.updated != nil {
 		t.Fatalf("err = %v, updated = %v; want not found and nothing written", err, repo.updated != nil)
+	}
+}
+
+func TestDeleteAdminAccountRejectsScopedAPIKeyOnAdmin(t *testing.T) {
+	for _, tt := range []struct {
+		name       string
+		claims     *auth.Claims
+		targetRole string
+		promote    bool
+		wantOK     bool
+	}{
+		{name: "scoped key cannot delete admin account", claims: scopedKeyClaims(), targetRole: models.RoleAdmin},
+		{name: "scoped key rechecks concurrent promotion to admin before delete", claims: scopedKeyClaims(), targetRole: models.RoleUser, promote: true},
+		{name: "scoped key may delete ordinary user account", claims: scopedKeyClaims(), targetRole: models.RoleUser, wantOK: true},
+		{name: "unscoped owner key may delete another admin", claims: unscopedKeyClaims(), targetRole: models.RoleAdmin, wantOK: true},
+		{name: "jwt owner may delete another admin", claims: jwtAdminClaims(), targetRole: models.RoleAdmin, wantOK: true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			h, repo := newScopedKeyAdminHandler(tt.targetRole)
+			repo.promoteBeforeMutate = tt.promote
+			err := h.DeleteAdminAccount(apimw.SetClaims(t.Context(), tt.claims), repo.user.ID, -1, 0)
+			if tt.wantOK {
+				if err != nil || !repo.deleted {
+					t.Fatalf("err = %v, deleted = %v; want delete to succeed", err, repo.deleted)
+				}
+				return
+			}
+			requireAdminError(t, err, http.StatusForbidden, "insufficient_scope")
+			if repo.deleted {
+				t.Fatal("refused admin delete was executed")
+			}
+		})
+	}
+}
+
+type adminProfileListStore struct {
+	discordAuthorityStore
+}
+
+func (adminProfileListStore) ListDevices(context.Context) ([]userstore.DeviceEntry, error) {
+	return nil, nil
+}
+
+func TestListAdminAccountProfilesPopulatesMaturityCaps(t *testing.T) {
+	h, repo := newScopedKeyAdminHandler(models.RoleUser)
+	h.storeProv = discordAuthorityStores{
+		store: adminProfileListStore{
+			discordAuthorityStore: discordAuthorityStore{
+				profiles: []userstore.Profile{
+					{ID: "p-parent", Name: "Parent", IsPrimary: true},
+					{ID: "p-kid", Name: "Kid", IsChild: true, MaxContentRating: "PG-13", MaxAdvisoryAge: 12},
+				},
+			},
+		},
+	}
+
+	got, err := h.ListAdminAccountProfiles(t.Context(), repo.user.ID)
+	if err != nil {
+		t.Fatalf("ListAdminAccountProfiles err = %v", err)
+	}
+	if len(got) != 2 {
+		t.Fatalf("len(got) = %d, want 2", len(got))
+	}
+	if got[0].MaxContentRating != "" || got[0].MaxAdvisoryAge != 0 {
+		t.Fatalf("parent maturity = (%q, %d), want (\"\", 0)", got[0].MaxContentRating, got[0].MaxAdvisoryAge)
+	}
+	if got[1].MaxContentRating != "PG-13" || got[1].MaxAdvisoryAge != 12 {
+		t.Fatalf("kid maturity = (%q, %d), want (\"PG-13\", 12)", got[1].MaxContentRating, got[1].MaxAdvisoryAge)
 	}
 }

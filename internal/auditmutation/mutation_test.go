@@ -54,3 +54,22 @@ func TestNullablePolicyListsRetainMeaningfulEmptyTransitions(t *testing.T) {
 		}
 	}
 }
+
+func TestUserValuesIncludesStreamPriority(t *testing.T) {
+	before := &models.User{ID: 7, Username: "alice", Email: "alice@example.test", Role: models.RoleUser, Enabled: true}
+	p50 := 50
+	after := &models.User{ID: 7, Username: "alice", Email: "alice@example.test", Role: models.RoleUser, Enabled: true, StreamPriority: &p50}
+
+	changes := Changes(UserValues(before), UserValues(after))
+	if len(changes) != 1 || changes[0].Field != "stream_priority" || *changes[0].Before != "null" || *changes[0].After != "50" {
+		t.Fatalf("unexpected stream_priority audit changes: %+v", changes)
+	}
+
+	p100 := 100
+	raised := *after
+	raised.StreamPriority = &p100
+	changes = Changes(UserValues(after), UserValues(&raised))
+	if len(changes) != 1 || changes[0].Field != "stream_priority" || *changes[0].Before != "50" || *changes[0].After != "100" {
+		t.Fatalf("unexpected stream_priority update changes: %+v", changes)
+	}
+}

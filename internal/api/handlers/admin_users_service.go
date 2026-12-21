@@ -41,6 +41,8 @@ type AdminProfileView struct {
 	SyncID                          string // "" for a profile in no profile set
 	Avatar, AvatarURL, AvatarSource string
 	HasPIN, IsPrimary, IsChild      bool
+	MaxContentRating                string
+	MaxAdvisoryAge                  int
 	LastSeenAt                      *time.Time
 }
 
@@ -83,21 +85,35 @@ func (h *AdminHandler) adminAccountGroup(ctx context.Context, user *models.User)
 	if h.AccessGroups == nil {
 		return nil, 0, apiError(409, "capability_not_configured", "Access groups are not configured")
 	}
-	group, err := h.AccessGroups.Get(ctx, *user.AccessGroupID)
-	if err != nil {
-		return nil, 0, err
-	}
-	return new(group.Policy()), group.Revision, nil
+	return resolveAdminAccountGroup(ctx, *user.AccessGroupID, h.AccessGroups.Get)
 }
+
 func adminAccountTransactionGroup(ctx context.Context, tx pgx.Tx, user *models.User) (*access.GroupPolicy, int64, error) {
 	if user.Role == roleAdmin || user.AccessGroupID == nil {
 		return nil, 0, nil
 	}
-	group, err := access.ReadGroupInTransaction(ctx, tx, *user.AccessGroupID)
+	return resolveAdminAccountGroup(ctx, *user.AccessGroupID, func(ctx context.Context, id int64) (*access.Group, error) {
+		return access.ReadGroupInTransaction(ctx, tx, id)
+	})
+}
+
+func resolveAdminAccountGroup(ctx context.Context, id int64, get func(context.Context, int64) (*access.Group, error)) (*access.GroupPolicy, int64, error) {
+	group, err := get(ctx, id)
 	if err != nil {
 		return nil, 0, err
 	}
-	return new(group.Policy()), group.Revision, nil
+	policy, revision := group.Policy(), group.Revision
+	if group.ParentGroupID != nil {
+		parent, err := get(ctx, *group.ParentGroupID)
+		if err != nil {
+			return nil, 0, err
+		}
+		policy = access.ClampChildGroupPolicy(policy, parent.Policy())
+		// Group revisions share a global sequence. Any edit to either source
+		// must invalidate the account view and its guarded writes.
+		revision = max(revision, parent.Revision)
+	}
+	return new(policy), revision, nil
 }
 
 // validateAdminPassword applies the server's password policy to a password
@@ -168,6 +184,9 @@ func (h *AdminHandler) CreateAdminAccount(ctx context.Context, input auth.Create
 	}
 	if err := validateStreamLimits(input.User.MaxStreams, input.User.MaxTranscodes); err != nil {
 		return 0, fieldError("max_streams", err.Error())
+	}
+	if input.User.StreamPriority != nil && *input.User.StreamPriority < 0 {
+		return 0, fieldError("stream_priority", "Must be 0 or positive")
 	}
 	if input.User.MaxRemoteStreamBitrateKbps != nil && *input.User.MaxRemoteStreamBitrateKbps < 0 {
 		return 0, fieldError("max_remote_stream_bitrate_kbps", "Must be 0 (unlimited) or positive")
@@ -240,6 +259,9 @@ func (h *AdminHandler) UpdateAdminAccount(ctx context.Context, id int, revision,
 	}
 	if err := validateStreamLimits(input.MaxStreams.Value, input.MaxTranscodes.Value); err != nil {
 		return 0, fieldError("max_streams", err.Error())
+	}
+	if input.StreamPriority.Value != nil && *input.StreamPriority.Value < 0 {
+		return 0, fieldError("stream_priority", "Must be 0 or positive")
 	}
 	if input.MaxRemoteStreamBitrateKbps.Value != nil && *input.MaxRemoteStreamBitrateKbps.Value < 0 {
 		return 0, fieldError("max_remote_stream_bitrate_kbps", "Must be 0 (unlimited) or positive")
@@ -331,6 +353,9 @@ func (h *AdminHandler) DeleteAdminAccount(ctx context.Context, id int, revision,
 				if actual != groupRevision {
 					return false, auth.ErrAdminUserRevision
 				}
+			}
+			if apimw.IsScopedAPIKey(ctx) && current.Role == roleAdmin {
+				return false, apiError(http.StatusForbidden, "insufficient_scope", "A scoped API key may not delete an admin account")
 			}
 			if err := auth.CheckOwnerDelete(actor, current); err != nil {
 				return false, ownerError(err)
@@ -470,7 +495,17 @@ func (h *AdminHandler) ListAdminAccountProfiles(ctx context.Context, id int) ([]
 	lastSeen := profileLastSeen(devices)
 	result := make([]AdminProfileView, 0, len(rows))
 	for _, row := range rows {
-		view := AdminProfileView{ID: row.ID, SyncID: row.SyncID, Name: strings.TrimSpace(row.Name), Avatar: profileavatar.Reference(row.ID, row.Avatar), HasPIN: row.PINHash != "", IsPrimary: row.IsPrimary, IsChild: row.IsChild}
+		view := AdminProfileView{
+			ID:               row.ID,
+			SyncID:           row.SyncID,
+			Name:             strings.TrimSpace(row.Name),
+			Avatar:           profileavatar.Reference(row.ID, row.Avatar),
+			HasPIN:           row.PINHash != "",
+			IsPrimary:        row.IsPrimary,
+			IsChild:          row.IsChild,
+			MaxContentRating: row.MaxContentRating,
+			MaxAdvisoryAge:   row.MaxAdvisoryAge,
+		}
 		view.AvatarSource, view.AvatarURL = h.resolveProfileAvatar(ctx, view.Avatar)
 		if at, ok := lastSeen[row.ID]; ok {
 			view.LastSeenAt = &at

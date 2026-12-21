@@ -23,17 +23,25 @@ func NewPlaybackAdmissionDecider(checker ActionChecker) playback.AdmissionDecide
 			requestedAction = RequestedActionAudioTranscode
 		}
 		decision, _, err := checker.CheckAction(ctx, ActionInput{
-			SchemaVersion:           1,
-			Action:                  ActionPlaybackAdmission,
-			UserID:                  req.UserID,
-			MaxStreams:              req.Limits.MaxStreams,
-			MaxTranscodes:           req.Limits.MaxTranscodes,
-			TranscodeAllowed:        !req.Limits.TranscodingDisabled,
-			AudioTranscodeAllowed:   !req.Limits.AudioTranscodingDisabled,
-			CurrentActiveStreams:    req.CurrentActiveStreams,
-			CurrentActiveTranscodes: req.CurrentActiveTranscodes,
-			RequestedAction:         requestedAction,
-			RequestTime:             time.Now().UTC().Format(time.RFC3339),
+			SchemaVersion:                      1,
+			Action:                             ActionPlaybackAdmission,
+			UserID:                             req.UserID,
+			MaxStreams:                         req.Limits.MaxStreams,
+			MaxTranscodes:                      req.Limits.MaxTranscodes,
+			GroupMaxStreams:                    req.Limits.GroupMaxStreams,
+			GroupMaxTranscodes:                 req.Limits.GroupMaxTranscodes,
+			ParentGroupMaxStreams:              req.Limits.ParentGroupMaxStreams,
+			ParentGroupMaxTranscodes:           req.Limits.ParentGroupMaxTranscodes,
+			TranscodeAllowed:                   !req.Limits.TranscodingDisabled,
+			AudioTranscodeAllowed:              !req.Limits.AudioTranscodingDisabled,
+			CurrentActiveStreams:               req.CurrentActiveStreams,
+			CurrentActiveTranscodes:            req.CurrentActiveTranscodes,
+			CurrentGroupActiveStreams:          req.CurrentGroupActiveStreams,
+			CurrentGroupActiveTranscodes:       req.CurrentGroupActiveTranscodes,
+			CurrentParentGroupActiveStreams:    req.CurrentParentGroupActiveStreams,
+			CurrentParentGroupActiveTranscodes: req.CurrentParentGroupActiveTranscodes,
+			RequestedAction:                    requestedAction,
+			RequestTime:                        time.Now().UTC().Format(time.RFC3339),
 		})
 		if err != nil {
 			return playback.AdmissionDecision{}, err

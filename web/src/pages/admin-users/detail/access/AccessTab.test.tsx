@@ -81,6 +81,7 @@ vi.mock("@/hooks/queries/admin/requests", () => ({
 const GROUPS: AccessGroup[] = [
   {
     id: 3,
+    parent_group_id: null,
     name: "Kids",
     description: "",
     library_ids: null,
@@ -91,6 +92,11 @@ const GROUPS: AccessGroup[] = [
     audio_transcode_allowed: true,
     max_streams: 0,
     max_transcodes: 0,
+    group_max_streams: 0,
+    group_max_transcodes: 0,
+    stream_priority: 0,
+    group_eviction_policy: "none",
+    group_evict_paused_first: true,
     max_remote_stream_bitrate_kbps: 0,
     max_local_stream_bitrate_kbps: 0,
     max_profiles: 5,
@@ -103,6 +109,7 @@ const GROUPS: AccessGroup[] = [
   },
   {
     id: 5,
+    parent_group_id: null,
     name: "Guests",
     description: "",
     library_ids: [],
@@ -113,6 +120,11 @@ const GROUPS: AccessGroup[] = [
     audio_transcode_allowed: true,
     max_streams: 1,
     max_transcodes: 0,
+    group_max_streams: 0,
+    group_max_transcodes: 0,
+    stream_priority: 0,
+    group_eviction_policy: "none",
+    group_evict_paused_first: true,
     max_remote_stream_bitrate_kbps: 8000,
     max_local_stream_bitrate_kbps: 0,
     max_profiles: 2,
@@ -147,6 +159,7 @@ const USER: AdminUser = {
   max_playback_quality: null,
   max_streams: null,
   max_transcodes: null,
+  stream_priority: null,
   max_remote_stream_bitrate_kbps: null,
   max_local_stream_bitrate_kbps: null,
   transcode_allowed: null,
@@ -165,6 +178,7 @@ const USER: AdminUser = {
     max_playback_quality: "",
     max_streams: 0,
     max_transcodes: 0,
+    stream_priority: 0,
     max_remote_stream_bitrate_kbps: 0,
     max_local_stream_bitrate_kbps: 0,
     max_profiles: 4,
@@ -742,5 +756,19 @@ describe("Playback & streaming", () => {
     await customize(ui, playback, "Audio-only transcoding");
     await pick(ui, playback, "Audio-only transcoding", "Not allowed");
     expect(await save(ui, playback)).toEqual({ audio_transcode_allowed: false });
+  });
+
+  it("shows shared group pool instead of Unlimited streams in group summary", async () => {
+    const prev = GROUPS[0]!.group_max_streams;
+    GROUPS[0]!.group_max_streams = 2;
+    try {
+      const ui = userEvent.setup();
+      mount({ ...USER, access_group_id: 3 });
+      const libCard = await edit(ui, "Library access");
+      expect(libCard).toHaveTextContent("2 group streams");
+      expect(libCard).not.toHaveTextContent("Unlimited streams");
+    } finally {
+      GROUPS[0]!.group_max_streams = prev;
+    }
   });
 });

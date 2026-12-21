@@ -1938,12 +1938,13 @@ plays with subtitles off (§6).
 decision is served by a media proxy and the device is now `direct_only`. A client
 starts a new attempt with a fresh `playback_attempt_id` (after a replan replay it
 stops the session first); the stored attempt and the session are untouched.
-`stream_limit_reached` and `transcode_limit_reached` mean the account has used
-its `max_streams` or `max_transcodes` allowance, not that the server is short of
-capacity, which is `capacity_unavailable`. Both are retryable: a new attempt with
-a fresh `playback_attempt_id` succeeds once another of the account's sessions
-ends, while the same id replays the stored terminal. Their `message` tells the
-viewer what to do.
+`stream_limit_reached` and `transcode_limit_reached` mean either the account has
+used its `max_streams` or `max_transcodes` allowance or its access group has
+used its shared `group_max_streams` or `group_max_transcodes` pool, not that the
+server is short of capacity, which is `capacity_unavailable`. Both are retryable:
+a new attempt with a fresh `playback_attempt_id` succeeds once another session on
+the account (or in the access group) ends, while the same id replays the stored
+terminal. Their `message` tells the viewer what to do.
 `routing_policy_unsatisfied` and `route_capacity_unavailable` come from the node-routing resolver:
 `routing_policy_unsatisfied` means no route shape is legal under the configured
 execution and egress policy, or for the device (a device enrolled `direct_only`

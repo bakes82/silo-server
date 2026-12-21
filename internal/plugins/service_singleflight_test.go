@@ -265,4 +265,16 @@ func TestOnlyLazyPluginsAreStartedWithStopWhenIdle(t *testing.T) {
 	if len(residentHost.started) != 1 || residentHost.started[0].StopWhenIdle {
 		t.Fatalf("resident start requests = %+v, want one without StopWhenIdle", residentHost.started)
 	}
+
+	stayRunning := testPluginManifest(t, "silo.watchdog", "1.0.0")
+	stayRunning.StayRunning = true
+	stayStore := installedPluginStore(t, 9, stayRunning)
+	stayHost := &fakeServiceHost{clientErr: pluginhost.ErrClientNotFound}
+	stayService := &Service{installations: stayStore, host: stayHost}
+	if _, err := stayService.ensureClient(context.Background(), 9); err != nil {
+		t.Fatalf("ensureClient for stay_running plugin: %v", err)
+	}
+	if len(stayHost.started) != 1 || stayHost.started[0].StopWhenIdle {
+		t.Fatalf("stay_running start requests = %+v, want one without StopWhenIdle", stayHost.started)
+	}
 }

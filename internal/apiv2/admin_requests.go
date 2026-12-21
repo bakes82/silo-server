@@ -34,7 +34,45 @@ const opDeleteRequestIntegration = "deleteRequestIntegration"
 const opLoadRequestIntegrationOptions = "loadRequestIntegrationOptions"
 
 const opListAdminRequests = "listAdminRequests"
+const opGetAdminRequestMediaDetail = "getAdminRequestMediaDetail"
 const opListRequestIntegrations = "listRequestIntegrations"
+
+type adminRequestMediaDetailService interface {
+	GetAdminMediaDetail(context.Context, mediarequests.Viewer, mediarequests.MediaType, int) (*mediarequests.AdminMediaDetail, error)
+}
+
+// AdminRequestMediaDetail is the TMDB metadata payload for an administrator
+// inspecting a title in the request queue, without viewer-specific profile,
+// library, watchlist, or request state.
+type AdminRequestMediaDetail struct {
+	MediaType           string                   `json:"media_type" doc:"movie or series" example:"movie"`
+	TMDBID              int                      `json:"tmdb_id" doc:"TMDB identifier (external, not a Silo ID)" example:"949"`
+	Title               string                   `json:"title" example:"Heat"`
+	OriginalTitle       string                   `json:"original_title,omitempty"`
+	OriginalLanguage    string                   `json:"original_language,omitempty" doc:"ISO 639-1 original language code" example:"en"`
+	OriginCountries     []string                 `json:"origin_countries" doc:"ISO 3166-1 country codes; empty, never null"`
+	Tagline             string                   `json:"tagline,omitempty"`
+	Overview            string                   `json:"overview,omitempty"`
+	ReleaseDate         string                   `json:"release_date,omitempty" format:"date" doc:"Calendar date, YYYY-MM-DD"`
+	Year                int                      `json:"year,omitempty" example:"1995"`
+	Runtime             int                      `json:"runtime,omitempty" doc:"Minutes" example:"170"`
+	Genres              []string                 `json:"genres" doc:"Empty, never null"`
+	VoteAverage         float64                  `json:"vote_average,omitempty"`
+	VoteCount           int                      `json:"vote_count,omitempty"`
+	Status              string                   `json:"status,omitempty" doc:"TMDB release status" example:"Released"`
+	ContentRating       string                   `json:"content_rating,omitempty" example:"R"`
+	ProductionCompanies []string                 `json:"production_companies" doc:"Empty, never null"`
+	Networks            []string                 `json:"networks" doc:"Empty, never null"`
+	NumberOfSeasons     int                      `json:"number_of_seasons,omitempty"`
+	NumberOfEpisodes    int                      `json:"number_of_episodes,omitempty"`
+	Director            string                   `json:"director,omitempty"`
+	Creators            []string                 `json:"creators" doc:"Empty, never null"`
+	Cast                []RequestMediaCastMember `json:"cast" doc:"Empty, never null"`
+}
+
+type AdminRequestMediaDetailOutput struct {
+	Body AdminRequestMediaDetail
+}
 
 type AdminRequestPreconditions struct {
 	IfMatch     string `header:"If-Match"`
@@ -235,6 +273,10 @@ func registerAdminRequests(reg *Registry) {
 	Register(reg, op(http.MethodGet, "/admin/requests", opListAdminRequests, false), func(ctx context.Context, in *AdminMediaRequestListInput) (*MediaRequestCollectionOutput, error) {
 		return reg.listAdminRequests(ctx, cursors, in)
 	})
+	mediaDetail := op(http.MethodGet, "/admin/requests/media-detail/{media_type}/{tmdb_id}", opGetAdminRequestMediaDetail, false)
+	mediaDetail.Summary = "Get TMDB metadata for a movie or series for request moderation."
+	mediaDetail.Errors = []int{http.StatusNotFound}
+	Register(reg, mediaDetail, reg.getAdminRequestMediaDetail)
 	for _, action := range []string{adminActionApprove, adminActionDecline, adminActionCancel, adminActionRetry} {
 		Register(reg, op(http.MethodPost, "/admin/requests/{id}/"+action, "admin"+strings.ToUpper(action[:1])+action[1:]+"Request", false), func(ctx context.Context, in *AdminRequestActionInput) (*MediaRequestOutput, error) {
 			s, p := reg.adminRequestService()
@@ -263,6 +305,9 @@ func registerAdminRequests(reg *Registry) {
 			}
 			out := mediaRequestOf(r, v)
 			reg.setRequestPosterURL(&out, r)
+			if scopedAPIKey(ctx) {
+				withholdRequestDeployment(&out)
+			}
 			return &MediaRequestOutput{Body: out}, nil
 		})
 	}
@@ -280,6 +325,52 @@ func registerAdminRequests(reg *Registry) {
 	Register(reg, op(http.MethodPut, "/admin/request-integrations/{id}", opUpdateRequestIntegration, true), reg.updateAdminRequestIntegration)
 	Register(reg, op(http.MethodDelete, "/admin/request-integrations/{id}", opDeleteRequestIntegration, true), reg.deleteAdminRequestIntegration)
 	Register(reg, op(http.MethodPost, "/admin/request-integrations/{id}/options", opLoadRequestIntegrationOptions, false), reg.loadAdminRequestOptions)
+}
+
+func (reg *Registry) getAdminRequestMediaDetail(ctx context.Context, in *RequestMediaDetailInput) (*AdminRequestMediaDetailOutput, error) {
+	s, ok := reg.deps.AdminRequests.(adminRequestMediaDetailService)
+	if !ok {
+		return nil, unavailable("request media detail")
+	}
+	// Acting-admin metadata lookup does not require or consult a viewer profile.
+	viewer := mediarequests.Viewer{UserID: claimsFrom(ctx).UserID, IsAdmin: true}
+	detail, err := s.GetAdminMediaDetail(ctx, viewer, mediarequests.MediaType(in.MediaType), in.TMDBID)
+	if err != nil {
+		return nil, requestProblem(err)
+	}
+	return &AdminRequestMediaDetailOutput{Body: adminRequestMediaDetailOf(detail)}, nil
+}
+
+func adminRequestMediaDetailOf(d *mediarequests.AdminMediaDetail) AdminRequestMediaDetail {
+	cast := make([]RequestMediaCastMember, 0, len(d.Cast))
+	for _, c := range d.Cast {
+		cast = append(cast, RequestMediaCastMember{Name: c.Name, Character: c.Character, ProfilePath: c.ProfilePath, Order: c.Order})
+	}
+	return AdminRequestMediaDetail{
+		MediaType:           string(d.MediaType),
+		TMDBID:              d.TMDBID,
+		Title:               d.Title,
+		OriginalTitle:       d.OriginalTitle,
+		OriginalLanguage:    d.OriginalLanguage,
+		OriginCountries:     NonNil(d.OriginCountries),
+		Tagline:             d.Tagline,
+		Overview:            d.Overview,
+		ReleaseDate:         calendarDate(d.ReleaseDate),
+		Year:                d.Year,
+		Runtime:             d.Runtime,
+		Genres:              NonNil(d.Genres),
+		VoteAverage:         d.VoteAverage,
+		VoteCount:           d.VoteCount,
+		Status:              d.Status,
+		ContentRating:       d.ContentRating,
+		ProductionCompanies: NonNil(d.ProductionCompanies),
+		Networks:            NonNil(d.Networks),
+		NumberOfSeasons:     d.NumberOfSeasons,
+		NumberOfEpisodes:    d.NumberOfEpisodes,
+		Director:            d.Director,
+		Creators:            NonNil(d.Creators),
+		Cast:                cast,
+	}
 }
 
 func (reg *Registry) listAdminRequests(ctx context.Context, cursors *Cursors, in *AdminMediaRequestListInput) (*MediaRequestCollectionOutput, error) {

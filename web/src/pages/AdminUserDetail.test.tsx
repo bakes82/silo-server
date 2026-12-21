@@ -120,6 +120,7 @@ vi.mock("@/hooks/queries/admin/accessGroups", () => ({
     data: [
       {
         id: 5,
+        parent_group_id: null,
         name: "Guests",
         description: "",
         library_ids: [],
@@ -130,6 +131,11 @@ vi.mock("@/hooks/queries/admin/accessGroups", () => ({
         audio_transcode_allowed: true,
         max_streams: 1,
         max_transcodes: 0,
+        group_max_streams: 0,
+        group_max_transcodes: 0,
+        stream_priority: 0,
+        group_eviction_policy: "none",
+        group_evict_paused_first: true,
         max_remote_stream_bitrate_kbps: 8000,
         max_local_stream_bitrate_kbps: 0,
         max_profiles: 5,

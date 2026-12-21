@@ -14,6 +14,8 @@ import (
 	"github.com/Silo-Server/silo-server/internal/models"
 )
 
+const accountAccessGroupIDField = "access_group_id"
+
 type AdminAccountService interface {
 	AdminAccountCapabilities() (bool, bool)
 	GetAdminAccount(context.Context, int) (handlers.AdminAccountView, error)
@@ -97,6 +99,7 @@ type AdminAccountPolicyInput struct {
 	MaxPlaybackQuality         *string `json:"max_playback_quality,omitempty" nullable:"true"`
 	MaxStreams                 *int    `json:"max_streams,omitempty" nullable:"true" minimum:"0"`
 	MaxTranscodes              *int    `json:"max_transcodes,omitempty" nullable:"true" minimum:"0"`
+	StreamPriority             *int    `json:"stream_priority,omitempty" nullable:"true" minimum:"0" doc:"Stream priority override for shared-pool preemption; null inherits the access group's default priority"`
 	MaxRemoteStreamBitrateKbps *int    `json:"max_remote_stream_bitrate_kbps,omitempty" nullable:"true" minimum:"0"`
 	MaxLocalStreamBitrateKbps  *int    `json:"max_local_stream_bitrate_kbps,omitempty" nullable:"true" minimum:"0"`
 	MaxProfiles                *int    `json:"max_profiles,omitempty" nullable:"true" minimum:"1" doc:"Household profile limit override; null inherits the access group's limit"`
@@ -152,16 +155,18 @@ type AdminAccountProfile struct {
 	SyncID *string `json:"sync_id" nullable:"true" format:"uuid" doc:"The profile's shared ID: a lower-case UUID that is the same for this profile on every server its person uses; null when the profile has none"`
 	Name   string  `json:"name"`
 	ProfileAvatar
-	HasPIN     bool            `json:"has_pin" doc:"Whether the profile is locked with a PIN"`
-	IsPrimary  bool            `json:"is_primary" doc:"The household parent (not the server admin role)"`
-	IsChild    bool            `json:"is_child"`
-	LastSeenAt NullableInstant `json:"last_seen_at" doc:"Latest time any device reported this profile; null when no device has"`
+	HasPIN           bool            `json:"has_pin" doc:"Whether the profile is locked with a PIN"`
+	IsPrimary        bool            `json:"is_primary" doc:"The household parent (not the server admin role)"`
+	IsChild          bool            `json:"is_child"`
+	MaxContentRating string          `json:"max_content_rating" required:"false" doc:"Content-rating ceiling; empty means none" example:"PG-13"`
+	MaxAdvisoryAge   *int            `json:"max_advisory_age" required:"false" nullable:"true" minimum:"1" maximum:"21" doc:"Advisory-age limit; null means no limit" example:"12"`
+	LastSeenAt       NullableInstant `json:"last_seen_at" doc:"Latest time any device reported this profile; null when no device has"`
 }
 type AdminAccountProfilesOutput struct {
 	Body Collection[AdminAccountProfile]
 }
 
-var adminAccountNullable = map[string]bool{groupLibraryIDsField: true, "max_playback_quality": true, "max_streams": true, "max_transcodes": true, "max_remote_stream_bitrate_kbps": true, "max_local_stream_bitrate_kbps": true, "max_profiles": true, "transcode_allowed": true, "audio_transcode_allowed": true, "download_allowed": true, "download_transcode_allowed": true, "requests_allowed": true, "access_group_id": true}
+var adminAccountNullable = map[string]bool{groupLibraryIDsField: true, "max_playback_quality": true, "max_streams": true, "max_transcodes": true, "stream_priority": true, "max_remote_stream_bitrate_kbps": true, "max_local_stream_bitrate_kbps": true, "max_profiles": true, "transcode_allowed": true, "audio_transcode_allowed": true, "download_allowed": true, "download_transcode_allowed": true, "requests_allowed": true, accountAccessGroupIDField: true}
 
 func adminAccountID(id ID) (int, *Problem) {
 	n, err := strconv.Atoi(string(id))
@@ -194,6 +199,8 @@ func adminAccountError(err error) *Problem {
 		return NewProblem(TypeConflict, "Already impersonating an account.")
 	case errors.Is(err, auth.ErrImpersonationNotAllowed):
 		return NewProblem(TypePermissionDenied, "Impersonation is not allowed.")
+	case errors.Is(err, auth.ErrScopedAdminTarget):
+		return NewProblem(TypePermissionDenied, "A scoped API key may not modify an admin account.")
 	}
 	return serviceProblem(err)
 }
@@ -211,26 +218,30 @@ func (reg *Registry) adminAccounts() (AdminAccountService, *Problem) {
 	return reg.deps.AdminAccounts, nil
 }
 func (reg *Registry) adminAccountGuard(ctx context.Context, in AdminAccountInput) (int, int64, int64, *Problem) {
+	_, id, revision, groupRevision, p := reg.adminAccountGuardSnapshot(ctx, in)
+	return id, revision, groupRevision, p
+}
+func (reg *Registry) adminAccountGuardSnapshot(ctx context.Context, in AdminAccountInput) (handlers.AdminAccountView, int, int64, int64, *Problem) {
 	svc, p := reg.adminAccounts()
 	if p != nil {
-		return 0, 0, 0, p
+		return handlers.AdminAccountView{}, 0, 0, 0, p
 	}
 	id, p := adminAccountID(in.ID)
 	if p != nil {
-		return 0, 0, 0, p
+		return handlers.AdminAccountView{}, 0, 0, 0, p
 	}
 	snapshot, err := svc.GetAdminAccount(ctx, id)
 	if err != nil {
-		return 0, 0, 0, adminAccountError(err)
+		return handlers.AdminAccountView{}, 0, 0, 0, adminAccountError(err)
 	}
 	if p = EvaluateGuardedPreconditions(in.IfMatch, in.IfNoneMatch, adminAccountTag(ctx, id, snapshot.Revision, snapshot.GroupRevision)); p != nil {
-		return 0, 0, 0, p
+		return handlers.AdminAccountView{}, 0, 0, 0, p
 	}
 	revision := snapshot.Revision
 	if strings.TrimSpace(in.IfMatch) == "*" {
 		revision = -1
 	}
-	return id, revision, snapshot.GroupRevision, nil
+	return snapshot, id, revision, snapshot.GroupRevision, nil
 }
 func (b AdminAccountPolicyInput) model(raw []byte) (models.UpdateUserInput, *Problem) {
 	var m map[string]json.RawMessage
@@ -261,6 +272,7 @@ func (b AdminAccountPolicyInput) model(raw []byte) (models.UpdateUserInput, *Pro
 		MaxPlaybackQuality:         models.Optional[string]{Set: present("max_playback_quality"), Value: b.MaxPlaybackQuality},
 		MaxStreams:                 models.Optional[int]{Set: present("max_streams"), Value: b.MaxStreams},
 		MaxTranscodes:              models.Optional[int]{Set: present("max_transcodes"), Value: b.MaxTranscodes},
+		StreamPriority:             models.Optional[int]{Set: present("stream_priority"), Value: b.StreamPriority},
 		MaxRemoteStreamBitrateKbps: models.Optional[int]{Set: present("max_remote_stream_bitrate_kbps"), Value: b.MaxRemoteStreamBitrateKbps},
 		MaxLocalStreamBitrateKbps:  models.Optional[int]{Set: present("max_local_stream_bitrate_kbps"), Value: b.MaxLocalStreamBitrateKbps},
 		MaxProfiles:                models.Optional[int]{Set: present("max_profiles"), Value: b.MaxProfiles},
@@ -269,7 +281,7 @@ func (b AdminAccountPolicyInput) model(raw []byte) (models.UpdateUserInput, *Pro
 		DownloadAllowed:            models.Optional[bool]{Set: present("download_allowed"), Value: b.DownloadAllowed},
 		DownloadTranscodeAllowed:   models.Optional[bool]{Set: present("download_transcode_allowed"), Value: b.DownloadTranscodeAllowed},
 		RequestsAllowed:            models.Optional[bool]{Set: present("requests_allowed"), Value: b.RequestsAllowed},
-		AccessGroupID:              models.Optional[int64]{Set: present("access_group_id"), Value: group},
+		AccessGroupID:              models.Optional[int64]{Set: present(accountAccessGroupIDField), Value: group},
 	}, nil
 }
 func registerAdminAccounts(reg *Registry) {
@@ -352,9 +364,12 @@ func registerAdminAccounts(reg *Registry) {
 	del.Description = "Deleting the last usable break-glass admin while local password sign-in is off (auth.local_password_login) is 409 break_glass_required. On a server with an avatar store, the delete first takes the account's avatar lock: while an avatar write on the account holds it for 30 seconds, the account is not deleted and the answer is 503 dependency_unavailable with Retry-After: 30; repeat it then. Deleting the account also removes its uploaded avatar files, on a best-effort basis."
 	del.Errors = append(del.Errors, http.StatusConflict)
 	Register(reg, del, func(ctx context.Context, in *AdminAccountInput) (*struct{}, error) {
-		id, rev, groupRev, p := reg.adminAccountGuard(ctx, *in)
+		snapshot, id, rev, groupRev, p := reg.adminAccountGuardSnapshot(ctx, *in)
 		if p != nil {
 			return nil, p
+		}
+		if scopedAPIKey(ctx) && snapshot.User.Role == models.RoleAdmin {
+			return nil, NewProblem(TypePermissionDenied, "A scoped API key may not delete an admin account.")
 		}
 		if err := reg.deps.AdminAccounts.DeleteAdminAccount(ctx, id, rev, groupRev); err != nil {
 			return nil, adminAccountError(err)
@@ -417,7 +432,18 @@ func registerAdminAccounts(reg *Registry) {
 		}
 		items := make([]AdminAccountProfile, 0, len(rows))
 		for _, row := range rows {
-			items = append(items, AdminAccountProfile{ID: ID(row.ID), SyncID: syncIDOf(row.SyncID), Name: row.Name, ProfileAvatar: profileAvatarOf(row.Avatar, row.AvatarURL, row.AvatarSource), HasPIN: row.HasPIN, IsPrimary: row.IsPrimary, IsChild: row.IsChild, LastSeenAt: nullableInstantOf(row.LastSeenAt)})
+			items = append(items, AdminAccountProfile{
+				ID:               ID(row.ID),
+				SyncID:           syncIDOf(row.SyncID),
+				Name:             row.Name,
+				ProfileAvatar:    profileAvatarOf(row.Avatar, row.AvatarURL, row.AvatarSource),
+				HasPIN:           row.HasPIN,
+				IsPrimary:        row.IsPrimary,
+				IsChild:          row.IsChild,
+				MaxContentRating: row.MaxContentRating,
+				MaxAdvisoryAge:   advisoryAgeOf(row.MaxAdvisoryAge),
+				LastSeenAt:       nullableInstantOf(row.LastSeenAt),
+			})
 		}
 		return &AdminAccountProfilesOutput{Body: Paginated(items, "")}, nil
 	})
@@ -452,7 +478,7 @@ func (reg *Registry) createAdminAccount(ctx context.Context, in *AdminAccountCre
 	if b.Permissions == nil {
 		permissions = nil
 	}
-	id, err := svc.CreateAdminAccount(ctx, auth.CreateAccountInput{User: models.CreateUserInput{Username: b.Username, Email: b.Email, Password: b.Password, PasswordChangeRequired: b.RequirePasswordChange, Role: b.Role, Permissions: permissions, MaxProfiles: b.MaxProfiles, LibraryIDs: libraries, AccessGroupID: policy.AccessGroupID.Value, MaxPlaybackQuality: b.MaxPlaybackQuality, MaxStreams: b.MaxStreams, MaxTranscodes: b.MaxTranscodes, MaxRemoteStreamBitrateKbps: b.MaxRemoteStreamBitrateKbps, MaxLocalStreamBitrateKbps: b.MaxLocalStreamBitrateKbps, TranscodeAllowed: b.TranscodeAllowed, AudioTranscodeAllowed: b.AudioTranscodeAllowed, DownloadAllowed: b.DownloadAllowed, DownloadTranscodeAllowed: b.DownloadTranscodeAllowed, RequestsAllowed: b.RequestsAllowed}, DefaultProfile: auth.DefaultProfileOptions{Enabled: b.CreateDefaultProfile, Name: b.DefaultProfileName}})
+	id, err := svc.CreateAdminAccount(ctx, auth.CreateAccountInput{User: models.CreateUserInput{Username: b.Username, Email: b.Email, Password: b.Password, PasswordChangeRequired: b.RequirePasswordChange, Role: b.Role, Permissions: permissions, MaxProfiles: b.MaxProfiles, LibraryIDs: libraries, AccessGroupID: policy.AccessGroupID.Value, MaxPlaybackQuality: b.MaxPlaybackQuality, MaxStreams: b.MaxStreams, MaxTranscodes: b.MaxTranscodes, StreamPriority: b.StreamPriority, MaxRemoteStreamBitrateKbps: b.MaxRemoteStreamBitrateKbps, MaxLocalStreamBitrateKbps: b.MaxLocalStreamBitrateKbps, TranscodeAllowed: b.TranscodeAllowed, AudioTranscodeAllowed: b.AudioTranscodeAllowed, DownloadAllowed: b.DownloadAllowed, DownloadTranscodeAllowed: b.DownloadTranscodeAllowed, RequestsAllowed: b.RequestsAllowed}, DefaultProfile: auth.DefaultProfileOptions{Enabled: b.CreateDefaultProfile, Name: b.DefaultProfileName}})
 	if err != nil {
 		return nil, adminAccountError(err)
 	}

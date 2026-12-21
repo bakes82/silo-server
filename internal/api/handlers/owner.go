@@ -68,6 +68,8 @@ func ownerError(err error) error {
 		return &APIError{Status: http.StatusForbidden, Code: codeOwnerProtected, Message: "Only the server owner can set a password on your account while password sign-in is off for it", cause: err}
 	case errors.Is(err, auth.ErrNotOwner):
 		return &APIError{Status: http.StatusForbidden, Code: codeOwnerProtected, Message: "Only the server owner can transfer ownership", cause: err}
+	case errors.Is(err, auth.ErrScopedAdminTarget):
+		return &APIError{Status: http.StatusForbidden, Code: "insufficient_scope", Message: "A scoped API key may not modify an admin account", cause: err}
 	case errors.Is(err, auth.ErrOwnershipTarget):
 		return &APIError{Status: http.StatusUnprocessableEntity, Code: "validation_failed", Message: "Ownership can only move to another enabled admin account", cause: err}
 	}

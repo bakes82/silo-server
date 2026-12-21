@@ -149,10 +149,35 @@ function GroupSummary({ group, libraries }: { group: AccessGroup; libraries: Lib
   const parts = [
     libraryListText(group.library_ids, libraries),
     formatQuality(group.max_playback_quality),
-    t("web.admin.users.detail.access.library.summaryStreams", {
-      count: group.max_streams,
-      count_text: group.max_streams,
-    }),
+    ...(group.group_max_streams > 0
+      ? [
+          ...(group.max_streams > 0
+            ? [
+                t("web.admin.access.groups.card.streamsPerAccount", {
+                  count: group.max_streams,
+                  count_text: group.max_streams,
+                }),
+              ]
+            : []),
+          t("web.admin.access.groups.card.groupStreams", {
+            count: group.group_max_streams,
+            count_text: group.group_max_streams,
+          }),
+        ]
+      : [
+          t("web.admin.users.detail.access.library.summaryStreams", {
+            count: group.max_streams,
+            count_text: group.max_streams,
+          }),
+        ]),
+    ...(group.group_max_transcodes > 0
+      ? [
+          t("web.admin.access.groups.card.groupTranscodes", {
+            count: group.group_max_transcodes,
+            count_text: group.group_max_transcodes,
+          }),
+        ]
+      : []),
     approval === undefined ? undefined : t(approval),
   ].filter(Boolean);
   return (

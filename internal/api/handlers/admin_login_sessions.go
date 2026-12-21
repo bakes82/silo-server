@@ -45,7 +45,16 @@ func (h *AdminHandler) RevokeAdminLoginSessions(ctx context.Context, userID int,
 	if claims == nil || claims.Role != models.RoleAdmin {
 		return 0, apiError(http.StatusForbidden, "forbidden", "Admin access required")
 	}
-	n, err := h.loginSessions.RevokeAsAdmin(ctx, claims.UserID, userID, sessionID)
+	if apimw.IsScopedAPIKey(ctx) {
+		target, err := h.userRepo.GetByID(ctx, userID)
+		if err != nil {
+			return 0, err
+		}
+		if target.Role == models.RoleAdmin {
+			return 0, apiError(http.StatusForbidden, "insufficient_scope", "A scoped API key may not revoke an admin account's login sessions")
+		}
+	}
+	n, err := h.loginSessions.RevokeAsAdmin(auth.WithClaims(ctx, claims), claims.UserID, userID, sessionID)
 	if auth.IsSessionNotFound(err) {
 		return 0, apiError(http.StatusNotFound, "not_found", "Session not found")
 	}

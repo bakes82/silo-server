@@ -3,12 +3,14 @@ package handlers
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"strings"
 	"time"
 
 	"github.com/Silo-Server/silo-server/internal/access"
 	"github.com/Silo-Server/silo-server/internal/auth"
+	"github.com/Silo-Server/silo-server/internal/models"
 )
 
 var ErrInvalidAccessGroup = errors.New("invalid access group configuration")
@@ -43,7 +45,7 @@ func (h *AccessGroupHandler) CreateAdminAccessGroup(ctx context.Context, in acce
 	if h == nil || h.store == nil {
 		return nil, ErrAccessGroupUnavailable
 	}
-	update := access.UpdateGroupInput{Name: &in.Name, LibraryIDs: &in.LibraryIDs, MaxPlaybackQuality: &in.MaxPlaybackQuality, MaxStreams: &in.MaxStreams, MaxTranscodes: &in.MaxTranscodes, MaxRemoteStreamBitrateKbps: &in.MaxRemoteStreamBitrateKbps, MaxLocalStreamBitrateKbps: &in.MaxLocalStreamBitrateKbps, AllowedPermissions: &in.AllowedPermissions}
+	update := access.UpdateGroupInput{Name: &in.Name, ParentGroupID: models.Optional[int64]{Set: in.ParentGroupID != nil, Value: in.ParentGroupID}, LibraryIDs: &in.LibraryIDs, MaxPlaybackQuality: &in.MaxPlaybackQuality, MaxStreams: &in.MaxStreams, MaxTranscodes: &in.MaxTranscodes, GroupMaxStreams: &in.GroupMaxStreams, GroupMaxTranscodes: &in.GroupMaxTranscodes, StreamPriority: &in.StreamPriority, GroupEvictionPolicy: &in.GroupEvictionPolicy, GroupEvictPausedFirst: in.GroupEvictPausedFirst, MaxRemoteStreamBitrateKbps: &in.MaxRemoteStreamBitrateKbps, MaxLocalStreamBitrateKbps: &in.MaxLocalStreamBitrateKbps, AllowedPermissions: &in.AllowedPermissions}
 	if in.MaxProfiles != 0 {
 		update.MaxProfiles = &in.MaxProfiles
 	}
@@ -52,6 +54,7 @@ func (h *AccessGroupHandler) CreateAdminAccessGroup(ctx context.Context, in acce
 	}
 	in.Name = *update.Name
 	in.MaxPlaybackQuality = *update.MaxPlaybackQuality
+	in.GroupEvictionPolicy = *update.GroupEvictionPolicy
 	in.AllowedPermissions = *update.AllowedPermissions
 	return h.store.Create(ctx, in)
 }
@@ -147,8 +150,28 @@ func normalizeAdminGroupInput(in *access.UpdateGroupInput) error {
 			}
 		}
 	}
-	if in.MaxStreams != nil && *in.MaxStreams < 0 || in.MaxTranscodes != nil && *in.MaxTranscodes < 0 || in.MaxRemoteStreamBitrateKbps != nil && *in.MaxRemoteStreamBitrateKbps < 0 || in.MaxLocalStreamBitrateKbps != nil && *in.MaxLocalStreamBitrateKbps < 0 {
+	if in.ParentGroupID.Set && in.ParentGroupID.Value != nil && *in.ParentGroupID.Value <= 0 {
 		return ErrInvalidAccessGroup
+	}
+	if in.MaxStreams != nil && *in.MaxStreams < 0 || in.MaxTranscodes != nil && *in.MaxTranscodes < 0 || in.GroupMaxStreams != nil && *in.GroupMaxStreams < 0 || in.GroupMaxTranscodes != nil && *in.GroupMaxTranscodes < 0 || in.StreamPriority != nil && *in.StreamPriority < 0 || in.MaxRemoteStreamBitrateKbps != nil && *in.MaxRemoteStreamBitrateKbps < 0 || in.MaxLocalStreamBitrateKbps != nil && *in.MaxLocalStreamBitrateKbps < 0 {
+		return ErrInvalidAccessGroup
+	}
+	if in.GroupEvictionPolicy != nil {
+		policy, ok := access.NormalizeGroupEvictionPolicy(*in.GroupEvictionPolicy)
+		if !ok {
+			return fmt.Errorf("%w: %w", ErrInvalidAccessGroup, access.ErrGroupInvalidEvictionPolicy)
+		}
+		in.GroupEvictionPolicy = &policy
+	}
+	if in.MaxStreams != nil && in.GroupMaxStreams != nil {
+		if err := access.ValidateGroupStreamPoolLimits(*in.MaxStreams, 0, *in.GroupMaxStreams, 0); err != nil {
+			return fmt.Errorf("%w: %w", ErrInvalidAccessGroup, err)
+		}
+	}
+	if in.MaxTranscodes != nil && in.GroupMaxTranscodes != nil {
+		if err := access.ValidateGroupStreamPoolLimits(0, *in.MaxTranscodes, 0, *in.GroupMaxTranscodes); err != nil {
+			return fmt.Errorf("%w: %w", ErrInvalidAccessGroup, err)
+		}
 	}
 	if in.MaxProfiles != nil && *in.MaxProfiles < 1 {
 		return ErrInvalidAccessGroup

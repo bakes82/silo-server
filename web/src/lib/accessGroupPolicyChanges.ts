@@ -23,6 +23,9 @@ export type GroupPolicy = Pick<
   | "audio_transcode_allowed"
   | "max_streams"
   | "max_transcodes"
+  | "group_max_streams"
+  | "group_max_transcodes"
+  | "stream_priority"
   | "max_remote_stream_bitrate_kbps"
   | "max_local_stream_bitrate_kbps"
   | "max_profiles"
@@ -42,6 +45,9 @@ export const NO_GROUP_POLICY: GroupPolicy = {
   audio_transcode_allowed: true,
   max_streams: 0,
   max_transcodes: 0,
+  group_max_streams: 0,
+  group_max_transcodes: 0,
+  stream_priority: 0,
   max_remote_stream_bitrate_kbps: 0,
   max_local_stream_bitrate_kbps: 0,
   // access.DefaultMaxProfiles: profiles were never unlimited.
@@ -193,6 +199,21 @@ export function groupPolicyChanges(
     t("web.admin.access.groups.changes.concurrentTranscodes"),
     limit(from.max_transcodes),
     limit(to.max_transcodes),
+  );
+  add(
+    t("web.admin.access.groups.changes.groupStreams"),
+    limit(from.group_max_streams),
+    limit(to.group_max_streams),
+  );
+  add(
+    t("web.admin.access.groups.changes.groupTranscodes"),
+    limit(from.group_max_transcodes),
+    limit(to.group_max_transcodes),
+  );
+  add(
+    t("web.admin.access.groups.changes.streamPriority"),
+    String(from.stream_priority),
+    String(to.stream_priority),
   );
   add(
     t("web.admin.access.groups.changes.householdProfiles"),

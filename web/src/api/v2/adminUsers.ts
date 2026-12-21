@@ -53,6 +53,7 @@ export function adminUserFromV2(user: AdminUserV2): AdminUser {
     max_playback_quality: user.max_playback_quality,
     max_streams: user.max_streams,
     max_transcodes: user.max_transcodes,
+    stream_priority: user.stream_priority ?? null,
     max_remote_stream_bitrate_kbps: user.max_remote_stream_bitrate_kbps,
     max_local_stream_bitrate_kbps: user.max_local_stream_bitrate_kbps,
     transcode_allowed: user.transcode_allowed,
@@ -74,6 +75,7 @@ export function adminUserFromV2(user: AdminUserV2): AdminUser {
       max_playback_quality: user.effective_policy.max_playback_quality,
       max_streams: user.effective_policy.max_streams,
       max_transcodes: user.effective_policy.max_transcodes,
+      stream_priority: user.effective_policy.stream_priority ?? 0,
       max_remote_stream_bitrate_kbps: user.effective_policy.max_remote_stream_bitrate_kbps,
       max_local_stream_bitrate_kbps: user.effective_policy.max_local_stream_bitrate_kbps,
       max_profiles: user.effective_policy.max_profiles,
@@ -277,6 +279,7 @@ type PolicyDefaultLayerV2 = V2Result<"GET /api/v2/admin/users/policy-defaults">[
 function policyDefaultLayer(layer: PolicyDefaultLayerV2): AdminPolicyDefaultLayer {
   return {
     ...layer,
+    stream_priority: layer.stream_priority ?? 0,
     library_ids: layer.library_ids === null ? null : layer.library_ids.map(numericID),
   };
 }

@@ -76,6 +76,7 @@ func UserValues(user *models.User) map[string]any {
 		"permissions": user.Permissions, "enabled": user.Enabled, "access_group_id": user.AccessGroupID,
 		auditFieldLibraryIDs: user.LibraryIDs, "max_playback_quality": user.MaxPlaybackQuality,
 		"max_streams": user.MaxStreams, "max_transcodes": user.MaxTranscodes,
+		"stream_priority":                user.StreamPriority,
 		"max_remote_stream_bitrate_kbps": user.MaxRemoteStreamBitrateKbps,
 		"max_local_stream_bitrate_kbps":  user.MaxLocalStreamBitrateKbps,
 		"transcode_allowed":              user.TranscodeAllowed, "audio_transcode_allowed": user.AudioTranscodeAllowed,
@@ -114,15 +115,21 @@ func RecordMutations(ctx context.Context, tx pgx.Tx, action, targetType string, 
 	if route != nil && route.RoutePattern() != "" {
 		pattern = route.RoutePattern()
 	}
+	recordedChanges := changes
+	if lc.DelegatedActorUserID != nil && *lc.DelegatedActorUserID > 0 {
+		delegated := strconv.Itoa(*lc.DelegatedActorUserID)
+		recordedChanges = append(append([]Change(nil), changes...), Change{
+			Field: "delegated_actor_user_id",
+			After: &delegated,
+		})
+	}
 	entry := &Entry{Timestamp: time.Now().UTC(), ClientIP: clientip.FromContext(ctx), UserID: lc.UserID,
 		ImpersonatorUserID: lc.ImpersonatorUserID, SessionID: lc.SessionID, RequestID: middleware.GetReqID(ctx),
 		NodeID: lc.NodeID, Method: r.Method, Path: path, PathPattern: pattern, StatusCode: status,
 		UserAgent: BoundUserAgent(r.UserAgent()), DurationMs: int(time.Since(lc.Started).Milliseconds()),
-		Action: action, TargetType: targetType, Changes: changes}
-	raw, err := json.Marshal(changes)
-	if err != nil {
-		return nil, err
-	}
+		Action: action, TargetType: targetType, Changes: recordedChanges}
+	// Change contains only strings and string pointers, so encoding cannot fail.
+	raw, _ := json.Marshal(recordedChanges)
 	rows, err := tx.Query(ctx, `INSERT INTO activity_log(timestamp,client_ip,user_id,impersonator_user_id,session_id,request_id,node_id,method,path,path_pattern,status_code,user_agent,duration_ms,action,target_type,target_id,changes)
  SELECT $1,$2::inet,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,target_id,$16 FROM unnest($17::text[]) AS target(target_id) RETURNING id,target_id`,
 		entry.Timestamp, entry.ClientIP, entry.UserID, entry.ImpersonatorUserID, entry.SessionID, entry.RequestID,

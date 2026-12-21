@@ -38,3 +38,18 @@ func TestNormalizeAPIKeyScopes(t *testing.T) {
 		}
 	})
 }
+
+func TestHasAdminAPIKeyScope(t *testing.T) {
+	if HasAdminAPIKeyScope(nil) || HasAdminAPIKeyScope([]string{}) {
+		t.Fatal("empty/unscoped should not report admin scope")
+	}
+	if HasAdminAPIKeyScope([]string{ScopeCatalogRead, ScopeWatchRead, ScopeLibrariesRead}) {
+		t.Fatal("user-only scopes should not report admin scope")
+	}
+	if !HasAdminAPIKeyScope([]string{ScopeAdminUsers}) {
+		t.Fatal("expected admin:users to report admin scope")
+	}
+	if !HasAdminAPIKeyScope([]string{ScopeCatalogRead, ScopeAdminRequestsModerate}) {
+		t.Fatal("expected mixed user+admin scopes to report admin scope")
+	}
+}

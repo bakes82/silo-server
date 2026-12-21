@@ -1377,7 +1377,8 @@ permissions, and every policy override `internal/access/groups.go` resolves
 `max_playback_quality`, `max_streams`, `max_transcodes`, both stream bitrate
 caps, `transcode_allowed`, `audio_transcode_allowed`, `max_profiles`,
 `download_allowed`, `download_transcode_allowed`, `requests_allowed`); the
-access group's name and policy; and the account's effective policy in the
+access group's name and policy (including `group_max_streams` and
+`group_max_transcodes`); and the account's effective policy in the
 backup. `is_owner` and `break_glass` are never carried.
 
 **Profile fields:** name, avatar, `is_primary`, PIN hash, and every field the

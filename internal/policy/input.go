@@ -142,18 +142,22 @@ const (
 	ReasonCodeItemOutsideUserLibraries     = "item_outside_user_libraries"
 
 	// Action decisions.
-	ReasonCodeUnknownAction                = "unknown_action"
-	ReasonCodeDownloadsDisabled            = "downloads_disabled"
-	ReasonCodeDownloadPermissionRequired   = "download_permission_required"
-	ReasonCodeTranscodeDisabled            = "transcode_disabled"
-	ReasonCodeDownloadTranscodeRequired    = "download_transcode_permission_required"
-	ReasonCodeDownloadArtifactsUnavailable = "download_artifacts_unavailable"
-	ReasonCodeQualityCeilingExceeded       = "quality_ceiling_exceeded"
-	ReasonCodeContentRatingExceeded        = "content_rating_exceeded"
-	ReasonCodeMaxStreamsExceeded           = "max_streams_exceeded"
-	ReasonCodeMaxTranscodesExceeded        = "max_transcodes_exceeded"
-	ReasonCodeTranscodingDisabled          = "transcoding_disabled"
-	ReasonCodeAudioTranscodingDisabled     = "audio_transcoding_disabled"
+	ReasonCodeUnknownAction                    = "unknown_action"
+	ReasonCodeDownloadsDisabled                = "downloads_disabled"
+	ReasonCodeDownloadPermissionRequired       = "download_permission_required"
+	ReasonCodeTranscodeDisabled                = "transcode_disabled"
+	ReasonCodeDownloadTranscodeRequired        = "download_transcode_permission_required"
+	ReasonCodeDownloadArtifactsUnavailable     = "download_artifacts_unavailable"
+	ReasonCodeQualityCeilingExceeded           = "quality_ceiling_exceeded"
+	ReasonCodeContentRatingExceeded            = "content_rating_exceeded"
+	ReasonCodeMaxStreamsExceeded               = "max_streams_exceeded"
+	ReasonCodeMaxTranscodesExceeded            = "max_transcodes_exceeded"
+	ReasonCodeGroupMaxStreamsExceeded          = "group_max_streams_exceeded"
+	ReasonCodeGroupMaxTranscodesExceeded       = "group_max_transcodes_exceeded"
+	ReasonCodeParentGroupMaxStreamsExceeded    = "parent_group_max_streams_exceeded"
+	ReasonCodeParentGroupMaxTranscodesExceeded = "parent_group_max_transcodes_exceeded"
+	ReasonCodeTranscodingDisabled              = "transcoding_disabled"
+	ReasonCodeAudioTranscodingDisabled         = "audio_transcoding_disabled"
 )
 
 // ActionInput is the policy input document for download eligibility,
@@ -170,6 +174,10 @@ type ActionInput struct {
 	DownloadTranscodeAllowed bool   `json:"download_transcode_allowed"`
 	MaxStreams               int    `json:"max_streams"`
 	MaxTranscodes            int    `json:"max_transcodes"`
+	GroupMaxStreams          int    `json:"group_max_streams,omitempty"`
+	GroupMaxTranscodes       int    `json:"group_max_transcodes,omitempty"`
+	ParentGroupMaxStreams    int    `json:"parent_group_max_streams,omitempty"`
+	ParentGroupMaxTranscodes int    `json:"parent_group_max_transcodes,omitempty"`
 	TranscodeAllowed         bool   `json:"transcode_allowed"`
 	AudioTranscodeAllowed    bool   `json:"audio_transcode_allowed"`
 
@@ -177,9 +185,13 @@ type ActionInput struct {
 	TranscodeEnabled   bool `json:"transcode_enabled"`
 	ArtifactsAvailable bool `json:"artifacts_available"`
 
-	CurrentActiveStreams    int    `json:"current_active_streams"`
-	CurrentActiveTranscodes int    `json:"current_active_transcodes"`
-	RequestedAction         string `json:"requested_action"`
+	CurrentActiveStreams               int    `json:"current_active_streams"`
+	CurrentActiveTranscodes            int    `json:"current_active_transcodes"`
+	CurrentGroupActiveStreams          int    `json:"current_group_active_streams,omitempty"`
+	CurrentGroupActiveTranscodes       int    `json:"current_group_active_transcodes,omitempty"`
+	CurrentParentGroupActiveStreams    int    `json:"current_parent_group_active_streams,omitempty"`
+	CurrentParentGroupActiveTranscodes int    `json:"current_parent_group_active_transcodes,omitempty"`
+	RequestedAction                    string `json:"requested_action"`
 
 	// FileQuality is supplied only when the source resolution is what gets
 	// served: direct-original and remux downloads. Capped transcode checks and

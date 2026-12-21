@@ -146,3 +146,37 @@ func TestHasMaskedMetadataCuration(t *testing.T) {
 		})
 	}
 }
+
+func TestParentChangeAdvancesAccountGroupRevision(t *testing.T) {
+	parentID, childID := int64(10), int64(20)
+	groups := &accessGroupHandlerTestStore{groups: map[int64]access.Group{
+		parentID: {ID: parentID, Revision: 1, MaxStreams: 5},
+		childID:  {ID: childID, Revision: 2, ParentGroupID: &parentID, MaxStreams: 5},
+	}}
+	h := &AdminHandler{AccessGroups: parentRevisionTestGroups{accessGroupHandlerTestStore: groups}}
+	user := &models.User{ID: 1, Role: models.RoleUser, AccessGroupID: &childID}
+	before, beforeRevision, err := h.adminAccountGroup(context.Background(), user)
+	if err != nil {
+		t.Fatal(err)
+	}
+	parent := groups.groups[parentID]
+	parent.MaxStreams = 1
+	parent.Revision = 3
+	groups.groups[parentID] = parent
+	after, afterRevision, err := h.adminAccountGroup(context.Background(), user)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if before.MaxStreams == after.MaxStreams {
+		t.Fatal("setup did not change effective policy")
+	}
+	if beforeRevision == afterRevision {
+		t.Fatalf("effective per-account stream cap changed from %d to %d but account group revision stayed %d", before.MaxStreams, after.MaxStreams, afterRevision)
+	}
+}
+
+type parentRevisionTestGroups struct{ *accessGroupHandlerTestStore }
+
+func (g parentRevisionTestGroups) GetPolicyForUser(context.Context, int) (*access.GroupPolicy, error) {
+	return nil, nil
+}

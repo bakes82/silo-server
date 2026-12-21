@@ -38,6 +38,7 @@ export interface UserPolicyState {
   maxPlaybackQuality: string | null;
   maxStreams: number | null;
   maxTranscodes: number | null;
+  streamPriority: number | null;
   maxRemoteStreamBitrateKbps: number | null;
   maxLocalStreamBitrateKbps: number | null;
   maxProfiles: number | null;
@@ -55,6 +56,7 @@ const POLICY_FIELDS = {
   maxPlaybackQuality: "max_playback_quality",
   maxStreams: "max_streams",
   maxTranscodes: "max_transcodes",
+  streamPriority: "stream_priority",
   maxRemoteStreamBitrateKbps: "max_remote_stream_bitrate_kbps",
   maxLocalStreamBitrateKbps: "max_local_stream_bitrate_kbps",
   maxProfiles: "max_profiles",
@@ -121,6 +123,7 @@ export function policyInheritHints(
     max_playback_quality: group.max_playback_quality,
     max_streams: group.max_streams,
     max_transcodes: group.max_transcodes,
+    stream_priority: group.stream_priority,
     max_remote_stream_bitrate_kbps: group.max_remote_stream_bitrate_kbps,
     max_local_stream_bitrate_kbps: group.max_local_stream_bitrate_kbps,
     max_profiles: group.max_profiles,

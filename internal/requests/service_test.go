@@ -2484,3 +2484,74 @@ func TestGrantedAppCancelsOnlyItsOwnRequests(t *testing.T) {
 		}
 	}
 }
+
+type recordingTitleObserver struct {
+	detailCalls   int
+	notFoundCalls int
+}
+
+func (o *recordingTitleObserver) ObservedDetail(context.Context, string, int, *tmdb.MediaDetail) {
+	o.detailCalls++
+}
+
+func (o *recordingTitleObserver) ObservedNotFound(context.Context, string, int) {
+	o.notFoundCalls++
+}
+
+func TestGetAdminMediaDetailNoProfileOrWatchlistSideEffects(t *testing.T) {
+	store := newFakeStore()
+	// Requests disabled globally; admin moderation metadata lookup must still work.
+	store.settings.RequestsEnabled = false
+
+	tmdbClient := &fakeTMDBClient{
+		detail: &tmdb.MediaDetail{
+			MediaType:           "series",
+			ID:                  95396,
+			Title:               "Severance",
+			OriginalTitle:       "Severance",
+			OriginalLanguage:    "en",
+			OriginCountries:     []string{"US"},
+			Tagline:             "There's more to work than life.",
+			Overview:            "Mark leads a team of office workers.",
+			ReleaseDate:         "2022-02-18",
+			Year:                2022,
+			Runtime:             50,
+			Genres:              []string{"Drama", "Sci-Fi & Fantasy"},
+			VoteAverage:         8.4,
+			VoteCount:           2000,
+			Status:              "Returning Series",
+			ContentRating:       "TV-MA",
+			ProductionCompanies: []string{"Red Hour"},
+			Networks:            []string{"Apple TV+"},
+			NumberOfSeasons:     2,
+			NumberOfEpisodes:    19,
+			Director:            "Ben Stiller",
+			Creators:            []string{"Dan Erickson"},
+			Cast:                []tmdb.MediaCastMember{{Name: "Adam Scott", Character: "Mark Scout", ProfilePath: "/adam.jpg", Order: 0}},
+		},
+	}
+	observer := &recordingTitleObserver{}
+	svc := NewService(store, tmdbClient, nil)
+	svc.SetTitleObserver(observer)
+	// Restrictive content rating ceiling on the resolver must NOT affect admin metadata lookup.
+	svc.SetEntitlementResolver(ratedCeiling{rating: "G"})
+
+	// Non-admin is refused.
+	if _, err := svc.GetAdminMediaDetail(t.Context(), Viewer{UserID: 1, IsAdmin: false}, MediaTypeSeries, 95396); !errors.Is(err, ErrForbidden) {
+		t.Fatalf("non-admin err = %v, want ErrForbidden", err)
+	}
+
+	// Admin without ProfileID succeeds and triggers zero watchlist observer side effects.
+	got, err := svc.GetAdminMediaDetail(t.Context(), Viewer{UserID: 2, IsAdmin: true}, MediaTypeSeries, 95396)
+	if err != nil {
+		t.Fatalf("GetAdminMediaDetail err = %v", err)
+	}
+	if got.MediaType != MediaTypeSeries || got.TMDBID != 95396 || got.Title != "Severance" ||
+		got.OriginalLanguage != "en" || len(got.OriginCountries) != 1 || got.OriginCountries[0] != "US" ||
+		got.NumberOfSeasons != 2 || got.NumberOfEpisodes != 19 || len(got.Cast) != 1 || got.Cast[0].Name != "Adam Scott" {
+		t.Fatalf("unexpected detail: %+v", got)
+	}
+	if observer.detailCalls != 0 || observer.notFoundCalls != 0 {
+		t.Fatalf("observeDetail called unexpectedly: %+v", observer)
+	}
+}

@@ -75,11 +75,14 @@ func (reg *Registry) adminTargetAccount(ctx context.Context, rawID ID, write boo
 }
 
 // adminOwnerRule applies auth.CheckOwnerTarget for the acting administrator
-// against target.
+// against target, and prevents scoped API keys from mutating any admin account.
 func (reg *Registry) adminOwnerRule(ctx context.Context, accounts AdminAccountService, target handlers.AdminAccountView) *Problem {
 	claims := claimsFrom(ctx)
 	if claims == nil {
 		return NewProblem(TypeAuthenticationRequired, "Authentication required.")
+	}
+	if scopedAPIKey(ctx) && target.User.Role == models.RoleAdmin {
+		return NewProblem(TypePermissionDenied, "A scoped API key may not modify an admin account.")
 	}
 	actor := auth.OwnerActor{ID: claims.UserID}
 	if claims.UserID != target.User.ID && (target.User.IsOwner || target.User.Role == models.RoleAdmin) {

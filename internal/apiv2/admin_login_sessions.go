@@ -123,6 +123,11 @@ func registerAdminLoginSessions(reg *Registry) {
 		if p != nil {
 			return nil, p
 		}
+		if scopedAPIKey(ctx) && reg.deps.AdminAccounts != nil {
+			if _, p := reg.adminTargetAccount(ctx, in.UserID, true); p != nil {
+				return nil, p
+			}
+		}
 		sessionID := string(in.SessionID)
 		if _, err := svc.RevokeAdminLoginSessions(ctx, id, &sessionID); err != nil {
 			return nil, adminAccountError(err)
@@ -137,6 +142,11 @@ func registerAdminLoginSessions(reg *Registry) {
 		id, p := adminAccountID(in.UserID)
 		if p != nil {
 			return nil, p
+		}
+		if scopedAPIKey(ctx) && reg.deps.AdminAccounts != nil {
+			if _, p := reg.adminTargetAccount(ctx, in.UserID, true); p != nil {
+				return nil, p
+			}
 		}
 		n, err := svc.RevokeAdminLoginSessions(ctx, id, nil)
 		if err != nil {

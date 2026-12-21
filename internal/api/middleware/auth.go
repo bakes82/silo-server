@@ -19,6 +19,11 @@ import (
 	"github.com/Silo-Server/silo-server/internal/models"
 )
 
+// HeaderActingOnBehalfOf carries an optional user ID for audit-only attribution
+// when a scoped plugin API key performs an operation on behalf of a delegated
+// user (e.g., a Pod Manager). It never affects authentication or authorization.
+const HeaderActingOnBehalfOf = "X-Silo-Acting-On-Behalf-Of"
+
 // contextKey is an unexported type for context keys in this package.
 type contextKey string
 
@@ -150,6 +155,11 @@ func (am *AuthMiddleware) RequireAuth(next http.Handler) http.Handler {
 				return
 			}
 
+			if auth.HasAdminAPIKeyScope(apiKey.Scopes) && user.Role != models.RoleAdmin {
+				writeForbidden(w, "Admin API key scopes require an administrator account")
+				return
+			}
+
 			if !apiKeyScopesAllow(apiKey.Scopes, r) {
 				writeForbidden(w, "API key scopes do not permit this route")
 				return
@@ -229,6 +239,13 @@ func (am *AuthMiddleware) RequireAuth(next http.Handler) http.Handler {
 			lc.UserID = &uid
 			lc.ImpersonatorUserID = claims.ImpersonatorUserID
 			lc.SessionID = claims.SessionID
+			if len(claims.APIKeyScopes) > 0 {
+				if raw := strings.TrimSpace(r.Header.Get(HeaderActingOnBehalfOf)); raw != "" {
+					if delegatedID, err := strconv.Atoi(raw); err == nil && delegatedID > 0 {
+						lc.DelegatedActorUserID = &delegatedID
+					}
+				}
+			}
 		}
 
 		// Attributed above, so the audit log shows whose restricted session

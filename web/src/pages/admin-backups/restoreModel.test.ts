@@ -15,6 +15,7 @@ import {
   DEFAULT_DATA_TYPES,
   indexItems,
   itemKey,
+  policyDifferenceSentence,
   profileKey,
   requiredPrimary,
   toggleKeys,
@@ -329,5 +330,28 @@ describe("a new account's primary profile", () => {
     const chosen = new Set([itemKey("users", "7"), profileKey("7", "kid")]);
     expect(requiredPrimary(accountItem("12"))).toBeUndefined();
     expect(chosenProfiles(accountItem("12"), chosen).map((p) => p.id)).toEqual(["kid"]);
+  });
+});
+
+describe("policyDifferenceSentence", () => {
+  it("renders human-readable labels for group stream and transcode pools", () => {
+    expect(
+      policyDifferenceSentence("Family", {
+        field: "group_max_streams",
+        here: "unlimited",
+        backup: "4",
+      }),
+    ).toBe(
+      "This server's Family group allows more shared group streams at once than the backup did (unlimited here, 4 in the backup).",
+    );
+    expect(
+      policyDifferenceSentence(undefined, {
+        field: "group_max_transcodes",
+        here: "3",
+        backup: "1",
+      }),
+    ).toBe(
+      "This server's default access allows more shared group transcodes at once than the backup did (3 here, 1 in the backup).",
+    );
   });
 });
