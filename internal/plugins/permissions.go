@@ -386,23 +386,22 @@ func (p *PermissionService) selectedScopes(r *permissionRecord, target string, o
 		}
 		required, allowed = r.PendingUpdate.RequiredScopes, r.PendingUpdate.OptionalScopes
 	}
-	selected := permissionUnion(required, optional)
 	if revoke {
-		selected = []string{}
-	} else {
-		if !permissionSubset(optional, allowed) {
-			return nil, ErrInvalidPermissionSelection
-		}
-		if !permissionSubset(selected, p.knownScopes) {
-			return nil, ErrUnsupportedPermissions
-		}
-		previous := r.ApprovedScopes
-		if target == permissionTargetUpdate {
-			previous = r.PendingUpdate.ApprovedScopes
-		}
-		if len(selected) == 0 && len(previous) == 0 {
-			return nil, ErrInvalidPermissionSelection
-		}
+		return []string{}, nil
+	}
+	selected := permissionUnion(required, optional)
+	if !permissionSubset(optional, allowed) {
+		return nil, ErrInvalidPermissionSelection
+	}
+	if !permissionSubset(selected, p.knownScopes) {
+		return nil, ErrUnsupportedPermissions
+	}
+	previous := r.ApprovedScopes
+	if target == permissionTargetUpdate {
+		previous = r.PendingUpdate.ApprovedScopes
+	}
+	if len(selected) == 0 && len(previous) == 0 {
+		return nil, ErrInvalidPermissionSelection
 	}
 	return selected, nil
 }
