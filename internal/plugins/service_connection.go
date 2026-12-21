@@ -155,10 +155,13 @@ func (s *Service) TestGlobalConfigWithClears(
 	}
 	testInstallationID := -int(s.testConfigSeq.Add(1))
 	client, err := s.host.Start(ctx, pluginhost.StartRequest{
-		InstallationID: testInstallationID,
-		BinaryPath:     binaryPath,
-		Manifest:       manifest,
-		Config:         configEntries,
+		InstallationID:        testInstallationID,
+		HostAPIInstallationID: installation.ID,
+		InstallationPath:      installation.InstallPath,
+		RuntimeGeneration:     installation.RuntimeGeneration,
+		BinaryPath:            binaryPath,
+		Manifest:              manifest,
+		Config:                configEntries,
 	})
 	if err != nil {
 		return &ConnectionTestError{

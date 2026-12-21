@@ -724,11 +724,12 @@ func TestServiceTestGlobalConfigUsesMergedDraftAndStopsTemporaryInstance(t *test
 	}
 	service := &Service{
 		installations: newFakeServiceInstallationStore(&Installation{
-			ID:          42,
-			PluginID:    manifest.GetPluginId(),
-			Version:     manifest.GetVersion(),
-			InstallPath: installPath,
-			Enabled:     false,
+			ID:                42,
+			RuntimeGeneration: 7,
+			PluginID:          manifest.GetPluginId(),
+			Version:           manifest.GetVersion(),
+			InstallPath:       installPath,
+			Enabled:           false,
 		}),
 		configs: &fakeServiceConfigStore{
 			configsByInstallation: map[int][]*RuntimeConfig{
@@ -769,6 +770,9 @@ func TestServiceTestGlobalConfigUsesMergedDraftAndStopsTemporaryInstance(t *test
 	startReq := host.started[0]
 	if startReq.InstallationID >= 0 {
 		t.Fatalf("temporary installation id = %d, want negative id", startReq.InstallationID)
+	}
+	if startReq.HostAPIInstallationID != 42 || startReq.InstallationPath != installPath || startReq.RuntimeGeneration != 7 {
+		t.Fatal("temporary check did not retain the installed package identity for host API permissions")
 	}
 	if host.stopped[0] != startReq.InstallationID {
 		t.Fatalf("stopped installation id = %d, want %d", host.stopped[0], startReq.InstallationID)

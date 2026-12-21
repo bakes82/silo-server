@@ -25,10 +25,10 @@ func (s *RuntimeHostServer) GetHostAPICredential(ctx context.Context, _ *pluginv
 	if s.hostAPICredentials == nil {
 		return nil, status.Error(codes.Unimplemented, "this host does not issue host API credentials")
 	}
-	if s.installationID <= 0 {
-		return nil, status.Error(codes.FailedPrecondition, "test processes have no host API credential")
+	if s.hostAPIInstallationID <= 0 {
+		return nil, status.Error(codes.FailedPrecondition, "process is not bound to an installed plugin")
 	}
-	credential, err := s.hostAPICredentials.HostAPICredential(ctx, s.installationID, s.installationPath, s.runtimeGeneration)
+	credential, err := s.hostAPICredentials.HostAPICredential(ctx, s.hostAPIInstallationID, s.installationPath, s.runtimeGeneration)
 	if errors.Is(err, ErrHostAPINotGranted) {
 		return nil, status.Error(codes.FailedPrecondition, "plugin host API permissions have not been granted")
 	}

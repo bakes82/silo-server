@@ -10,6 +10,9 @@ import (
 	"testing"
 	"time"
 
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+
 	"github.com/Silo-Server/silo-server/internal/pluginhost"
 	"github.com/Silo-Server/silo-server/internal/plugins"
 	"github.com/Silo-Server/silo-server/internal/secret"
@@ -43,6 +46,8 @@ func TestPluginPermissionLifecycleDB(t *testing.T) {
 	if i.Enabled {
 		t.Fatal("required permissions started an unapproved installation")
 	}
+	temporary := newTemporaryPluginRuntime(i, service)
+	assertTemporaryPluginCredential(t, temporary, "")
 	if err = store.Update(ctx, i.ID, plugins.UpdateInstallationInput{Enabled: new(true)}); !errors.Is(err, plugins.ErrPermissionsRequired) {
 		t.Fatalf("unapproved enable: %v", err)
 	}
@@ -70,6 +75,8 @@ func TestPluginPermissionLifecycleDB(t *testing.T) {
 	if key.PluginInstallationID == nil || *key.PluginInstallationID != i.ID || !slices.Equal(key.Scopes, []string{ScopeAdminMonitorRead}) {
 		t.Fatal("credential did not carry its installation and approved scope")
 	}
+	temporary = newTemporaryPluginRuntime(i, service)
+	assertTemporaryPluginCredential(t, temporary, credential.Token)
 	verifyPluginCredentialAuthority(t, d, store, service, cipher, admin, i, credential)
 	if err = store.Update(ctx, i.ID, plugins.UpdateInstallationInput{Enabled: new(false)}); err != nil {
 		t.Fatal(err)
@@ -77,6 +84,7 @@ func TestPluginPermissionLifecycleDB(t *testing.T) {
 	if _, err = d.keys.GetByKey(ctx, credential.Token); !errors.Is(err, ErrAPIKeyNotFound) {
 		t.Fatalf("disabled installation token: %v", err)
 	}
+	assertTemporaryPluginCredential(t, temporary, "")
 	if _, err = d.keys.GetMetadataByID(ctx, key.ID); !errors.Is(err, ErrAPIKeyNotFound) {
 		t.Fatalf("disabled installation socket authority: %v", err)
 	}
@@ -87,7 +95,9 @@ func TestPluginPermissionLifecycleDB(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	temporary = newTemporaryPluginRuntime(i, service)
 	credential = verifyPluginPermissionUpdate(t, d, store, service, cipher, admin, i, credential, archive)
+	assertTemporaryPluginCredential(t, temporary, "")
 	narrow := archive("release-three", []string{ScopeAdminMonitorRead}, nil)
 	if err = store.Update(ctx, i.ID, plugins.UpdateInstallationInput{Version: new("3"), InstallPath: new("/synthetic/plugin-three"), Archive: &narrow}); err != nil {
 		t.Fatal(err)
@@ -97,13 +107,43 @@ func TestPluginPermissionLifecycleDB(t *testing.T) {
 		t.Fatalf("narrowing retained removed permission: %v", err)
 	}
 	verifySamePathPluginReplacement(t, store, service, i.ID, archive)
+	i, err = store.GetByID(ctx, i.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	temporary = newTemporaryPluginRuntime(i, service)
 	if _, err = service.Revoke(ctx, admin, i.ID, nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, err = d.keys.GetByKey(ctx, credential.Token); !errors.Is(err, ErrAPIKeyNotFound) {
 		t.Fatalf("revoked token: %v", err)
 	}
+	assertTemporaryPluginCredential(t, temporary, "")
 	verifyPluginPermissionUninstall(t, d, store, service, admin, i.ID)
+}
+
+func newTemporaryPluginRuntime(installation *plugins.Installation, source pluginhost.HostAPICredentialSource) *pluginhost.RuntimeHostServer {
+	return pluginhost.NewRuntimeHostServerWithOptions(pluginhost.RuntimeHostOptions{
+		InstallationID: -1, HostAPIInstallationID: installation.ID,
+		InstallationPath: installation.InstallPath, RuntimeGeneration: installation.RuntimeGeneration,
+		HostAPICredentials: source,
+	})
+}
+
+// A temporary process may use only its host-bound installation's live grant;
+// consent, disable, and replacement checks remain in the shared credential source.
+func assertTemporaryPluginCredential(t *testing.T, runtime *pluginhost.RuntimeHostServer, token string) {
+	t.Helper()
+	got, err := runtime.GetHostAPICredential(t.Context(), nil)
+	if token == "" {
+		if status.Code(err) != codes.FailedPrecondition {
+			t.Fatalf("temporary credential denial: %v", err)
+		}
+		return
+	}
+	if err != nil || got.GetToken() != token {
+		t.Fatalf("temporary process could not use its approved installation grant: %v", err)
+	}
 }
 
 func verifyPluginPermissionUpdate(t *testing.T, d *auditActionsDB, store *plugins.InstallationStore, service *plugins.PermissionService, cipher *secret.Cipher, admin int, i *plugins.Installation, credential pluginhost.HostAPICredential, archive func(string, []string, []string) plugins.ArchiveInput) pluginhost.HostAPICredential {
@@ -261,6 +301,23 @@ func verifyPluginCredentialAuthority(t *testing.T, d *auditActionsDB, store *plu
 		if _, err := service.HostAPICredential(ctx, request.id, request.path, request.generation); !errors.Is(err, pluginhost.ErrHostAPINotGranted) {
 			t.Fatalf("wrong runtime identity: %v", err)
 		}
+	}
+	// An override can only bind a temporary process. A normal installation
+	// cannot obtain another installation's grant through this field.
+	for _, test := range []struct {
+		processID int
+		boundID   int
+		wantToken string
+	}{
+		{-1, 0, ""},
+		{i.ID, i.ID + 1000000, credential.Token},
+	} {
+		runtime := pluginhost.NewRuntimeHostServerWithOptions(pluginhost.RuntimeHostOptions{
+			InstallationID: test.processID, HostAPIInstallationID: test.boundID,
+			InstallationPath: i.InstallPath, RuntimeGeneration: i.RuntimeGeneration,
+			HostAPICredentials: service,
+		})
+		assertTemporaryPluginCredential(t, runtime, test.wantToken)
 	}
 	// A second service reconstructs credentials exclusively from shared durable state.
 	replica := plugins.NewPermissionService(store, cipher, PluginHostAPIKeys{Keys: d.keys}, nil)

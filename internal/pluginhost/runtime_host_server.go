@@ -118,12 +118,13 @@ type RuntimeHostServer struct {
 	pluginID  string
 	limiter   *rate.Limiter
 
-	hostAPICredentials HostAPICredentialSource
-	installationPath   string
-	runtimeGeneration  int64
-	installedPlugins   InstalledPluginLister
-	configSetter       GlobalConfigSetter
-	installationID     int
+	hostAPICredentials    HostAPICredentialSource
+	hostAPIInstallationID int
+	installationPath      string
+	runtimeGeneration     int64
+	installedPlugins      InstalledPluginLister
+	configSetter          GlobalConfigSetter
+	installationID        int
 
 	hostInfo      HostInfoFunc
 	instanceState InstanceStateStore
@@ -139,18 +140,21 @@ type RuntimeHostServer struct {
 
 // RuntimeHostOptions configures a RuntimeHostServer for one plugin instance.
 type RuntimeHostOptions struct {
-	HostAPICredentials HostAPICredentialSource
-	InstallationPath   string
-	RuntimeGeneration  int64
-	Publisher          EventPublisher
-	Libraries          LibraryLister
-	Catalog            CatalogPresenceLookup
-	InstalledPlugins   InstalledPluginLister
-	GlobalConfigSetter GlobalConfigSetter
-	HostInfo           HostInfoFunc
-	InstanceState      InstanceStateStore
-	NetworkAccess      NetworkAccessBroker
-	Logger             hclog.Logger
+	// HostAPIInstallationID is host-stamped authority for a temporary
+	// configuration check; it never changes the process ID of other services.
+	HostAPIInstallationID int
+	HostAPICredentials    HostAPICredentialSource
+	InstallationPath      string
+	RuntimeGeneration     int64
+	Publisher             EventPublisher
+	Libraries             LibraryLister
+	Catalog               CatalogPresenceLookup
+	InstalledPlugins      InstalledPluginLister
+	GlobalConfigSetter    GlobalConfigSetter
+	HostInfo              HostInfoFunc
+	InstanceState         InstanceStateStore
+	NetworkAccess         NetworkAccessBroker
+	Logger                hclog.Logger
 	// EventRatePerSec caps PublishEvent; <= 0 takes DefaultPublishEventRatePerSec.
 	EventRatePerSec int
 
@@ -176,6 +180,10 @@ func NewRuntimeHostServerWithOptions(opts RuntimeHostOptions) *RuntimeHostServer
 	s.installedPlugins = opts.InstalledPlugins
 	s.configSetter = opts.GlobalConfigSetter
 	s.installationID = opts.InstallationID
+	s.hostAPIInstallationID = opts.InstallationID
+	if opts.InstallationID < 0 {
+		s.hostAPIInstallationID = opts.HostAPIInstallationID
+	}
 	s.hostInfo = opts.HostInfo
 	s.instanceState = opts.InstanceState
 	s.networkAccess = opts.NetworkAccess

@@ -27,7 +27,10 @@ is available only through the SDK `HostAPICredentials` service. The host stamps
 the installation ID, installed package path, and runtime generation on that
 broker connection. Credential retrieval holds a share lock on the installation
 while reading its grant, so a process from an earlier package cannot fetch the
-replacement's credential during activation. Configuration test processes receive
+replacement's credential during activation. Configuration test processes retain
+separate temporary process IDs, but the host binds their credential access to the
+installed package's ID, path, and runtime generation. They can use only that
+enabled installation's current approved grant; unbound or stale processes receive
 no credential. The host supplies the API listener's loopback URL.
 
 Every API key authentication checks the durable active grant and installation

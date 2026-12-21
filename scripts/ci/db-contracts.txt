@@ -2647,3 +2647,6 @@
 ./internal/plugins TestProvisionPermissionProposalSurvivesRollbackDB
 ./internal/backup TestPluginAPIKeyOlderSchemaRestoreDB
 ./internal/backup TestPluginPermissionLiveRestoreDB
+
+# Native API wiring must decrypt approved installation grants when enabling.
+./internal/api TestV2ApprovedPluginCanEnableDB
