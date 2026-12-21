@@ -3,7 +3,12 @@ import { QueryClient, QueryClientProvider, onlineManager } from "@tanstack/react
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { setAccessToken, setRefreshToken, setProfileId, setProfileToken } from "@/api/client";
-import { useApplyPluginUpdate, useInstallPlugin, useUpdatePluginInstallation } from "./plugins";
+import {
+  useApplyPluginUpdate,
+  useInstallPlugin,
+  useUpdatePluginInstallation,
+  useAdminPlugins,
+} from "./plugins";
 import { useAdminPluginPermissions, useSavePluginPermissions } from "./pluginPermissions";
 import { usePluginSettingsList } from "../pluginSettings";
 import { getPluginPermissions } from "@/api/v2/adminPluginPermissions";
@@ -210,4 +215,20 @@ it("reuses permission capabilities across plugin details within one authority", 
   expect(
     fetchMock.mock.calls.filter(([path]) => String(path).endsWith("/capabilities")),
   ).toHaveLength(2);
+});
+
+it("shows installed plugins while the remote catalog is still loading", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (input: RequestInfo | URL) => {
+      const path = String(input);
+      if (path.startsWith("/api/v2/admin/plugins/catalog?")) return new Promise<Response>(() => {});
+      return new Response(JSON.stringify({ items: [], page: { has_more: false } }), {
+        headers: { "Content-Type": "application/json", ETag: '"settings"' },
+      });
+    }),
+  );
+  const { result } = renderHook(useAdminPlugins, fixture());
+  await waitFor(() => expect(result.current.isLoading).toBe(false));
+  expect(result.current.isCatalogLoading).toBe(true);
 });

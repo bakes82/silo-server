@@ -298,11 +298,9 @@ export function useAdminPlugins() {
     catalog: catalogQuery.data ?? [],
     installations: installationsQuery.data ?? [],
     catalogSettings: catalogSettingsQuery.data,
-    isLoading:
-      repositoriesQuery.isLoading ||
-      catalogQuery.isLoading ||
-      installationsQuery.isLoading ||
-      catalogSettingsQuery.isLoading,
+    isLoading: installationsQuery.isLoading,
+    isCatalogLoading:
+      repositoriesQuery.isLoading || catalogQuery.isLoading || catalogSettingsQuery.isLoading,
     isFetching:
       repositoriesQuery.isFetching ||
       catalogQuery.isFetching ||

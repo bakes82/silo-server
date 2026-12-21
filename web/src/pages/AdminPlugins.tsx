@@ -109,8 +109,15 @@ function ResultCount({ shown, total }: { shown: number; total: number }) {
 
 function PluginsBoard() {
   const t = useT();
-  const { installations, catalog, catalogSettings, repositories, repositoriesError, isLoading } =
-    useAdminPlugins();
+  const {
+    installations,
+    catalog,
+    catalogSettings,
+    repositories,
+    repositoriesError,
+    isLoading,
+    isCatalogLoading,
+  } = useAdminPlugins();
   const provisioning = useAdminPluginProvisioningStatus();
   const [searchParams, setSearchParams] = useSearchParams();
   const queryClient = useQueryClient();
@@ -246,20 +253,28 @@ function PluginsBoard() {
 
         <TabsContent value="catalog" className="space-y-5">
           {catalogSettings ? <CommunityCatalogControl settings={catalogSettings} /> : null}
-          <CatalogTab
-            installations={installations}
-            catalog={catalog}
-            query={searchParams.get("catalog_q") ?? ""}
-            job={searchParams.get("catalog_job") ?? ""}
-            onChange={(updates) => updatePluginView(updates)}
-          />
-          <div className="grid gap-2.5 xl:grid-cols-2">
-            <PluginUploadPanel />
-            <PluginRepositoriesPanel
-              repositories={repositories}
-              repositoriesError={repositoriesError}
+          {isCatalogLoading ? (
+            <div role="status" className="text-muted-foreground py-12 text-center text-sm">
+              {t("web.admin.plugins.page.loading")}
+            </div>
+          ) : (
+            <CatalogTab
+              installations={installations}
+              catalog={catalog}
+              query={searchParams.get("catalog_q") ?? ""}
+              job={searchParams.get("catalog_job") ?? ""}
+              onChange={(updates) => updatePluginView(updates)}
             />
-          </div>
+          )}
+          {!isCatalogLoading ? (
+            <div className="grid gap-2.5 xl:grid-cols-2">
+              <PluginUploadPanel />
+              <PluginRepositoriesPanel
+                repositories={repositories}
+                repositoriesError={repositoriesError}
+              />
+            </div>
+          ) : null}
         </TabsContent>
       </Tabs>
     </div>
