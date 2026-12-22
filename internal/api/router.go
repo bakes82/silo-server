@@ -999,7 +999,7 @@ func newChiRouter(deps Dependencies) chi.Router {
 		// Wire provider chain repos for per-library provider priority management.
 		if deps.DB != nil && deps.PluginService != nil {
 			libraryHandler.ChainRepo = metadata.NewChainRepository(deps.DB)
-			libraryHandler.PluginInstallations = plugins.NewInstallationStore(deps.DB)
+			libraryHandler.PluginInstallations = plugins.NewInstallationStore(deps.DB, deps.SecretCipher)
 		}
 		if invalidator, ok := deps.MetadataService.(interface{ InvalidateChainCache() }); ok {
 			libraryHandler.SetChainCacheInvalidator(invalidator)
@@ -1326,7 +1326,7 @@ func newChiRouter(deps Dependencies) chi.Router {
 			autoscanSvc := BuildAutoscanService(
 				autoscanRepo,
 				deps.PluginService,
-				plugins.NewInstallationStore(deps.DB),
+				plugins.NewInstallationStore(deps.DB, deps.SecretCipher),
 				requestsRepo,
 				deps.FolderRepo,
 				deps.LibraryScanQueue,
@@ -2887,7 +2887,7 @@ func newChiRouter(deps Dependencies) chi.Router {
 	if deps.PluginUserConfig != nil && deps.PluginService != nil {
 		userPluginSettingsHandler = handlers.NewPluginHandler(
 			plugins.NewRepositoryStore(deps.DB),
-			plugins.NewInstallationStore(deps.DB),
+			plugins.NewInstallationStore(deps.DB, deps.SecretCipher),
 			plugins.NewRuntimeConfigStore(deps.DB, deps.SecretCipher),
 			deps.PluginService,
 			deps.PluginUserConfig,
@@ -3560,7 +3560,7 @@ func newChiRouter(deps Dependencies) chi.Router {
 	if deps.DB != nil && deps.PluginService != nil && deps.PluginUserConfig != nil {
 		v2PluginHandler := handlers.NewPluginHandler(
 			plugins.NewRepositoryStore(deps.DB),
-			plugins.NewInstallationStore(deps.DB),
+			plugins.NewInstallationStore(deps.DB, deps.SecretCipher),
 			plugins.NewRuntimeConfigStore(deps.DB, deps.SecretCipher),
 			deps.PluginService,
 			deps.PluginUserConfig,
@@ -3578,6 +3578,7 @@ func newChiRouter(deps Dependencies) chi.Router {
 		}
 		v2PluginHandler.SetPluginTasksChanged(deps.OnPluginTasksChanged)
 		v2deps.AdminPluginInventory = v2PluginHandler
+		v2deps.AdminPluginPermissions = deps.PluginService.PermissionService()
 		v2deps.AdminPluginConfiguration = v2PluginHandler
 		v2deps.AdminPluginLifecycle = v2PluginHandler
 		v2deps.AdminPluginUploads = v2PluginHandler

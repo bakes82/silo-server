@@ -21,6 +21,7 @@ import {
   PluginDetailRail,
   PluginSettingsPanels,
 } from "@/components/admin/plugins/PluginDetailSections";
+import { PluginPermissionsPanel } from "@/components/admin/plugins/PluginPermissionsPanel";
 import { PluginProvisioningStatus } from "@/components/admin/plugins/PluginProvisioningStatus";
 import type { PluginPageLinkState } from "@/components/admin/plugins/PluginTile";
 import { PluginMonogram, PluginStatusLabel } from "@/components/admin/plugins/PluginVisuals";
@@ -649,6 +650,7 @@ function InstalledPluginPage({
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_300px] xl:items-start">
         <div className="flex min-w-0 flex-col gap-3.5">
+          <PluginPermissionsPanel installationId={installation.id} />
           <PluginSettingsPanels
             installation={installation}
             missingKeys={new Set(missing.map((entry) => entry.key))}

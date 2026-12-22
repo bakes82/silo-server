@@ -4,12 +4,13 @@ import "time"
 
 // APIKey represents a row in the api_keys table.
 type APIKey struct {
-	ID       int64
-	UserID   int
-	Label    string
-	Key      string // creation-only bearer; empty on authentication reads
-	RateTier string
-	Scopes   []string // empty = unscoped (full access as the owning user)
+	PluginInstallationID *int
+	ID                   int64
+	UserID               int
+	Label                string
+	Key                  string // creation-only bearer; empty on authentication reads
+	RateTier             string
+	Scopes               []string // empty = unscoped (full access as the owning user)
 	// ProfileID binds the key to one household profile; empty is an account
 	// key, which may name any profile on its account.
 	ProfileID  string

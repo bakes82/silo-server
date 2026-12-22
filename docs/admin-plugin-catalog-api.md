@@ -1,5 +1,46 @@
 # Administrator plugin catalog settings
 
+## Host API permissions
+
+`GET /api/v2/admin/plugins/permissions/capabilities` reports support for
+installation grants, required/optional declarations and held updates. Its
+`scope_catalog` contains the supported administrator scopes and their host-owned
+descriptions. Plugins cannot define new server permissions through a manifest.
+
+`GET /api/v2/admin/plugins/installations/{id}/permissions` returns the current
+required, optional and approved scopes, unsupported declarations, approving
+administrator, live credential availability and any pending update. The response
+contains no credential. Its strong `ETag` covers the complete representation,
+including the pending version/checksum and live credential status.
+
+`PUT /api/v2/admin/plugins/installations/{id}/permissions/approval` takes
+`{"target":"current","optional_scopes":[]}` or `target: "update"`. Approval
+includes every supported required scope and only the selected optional scopes.
+An unknown required scope prevents approval; an unknown optional scope cannot be
+selected. An update approval applies only to the reviewed package and does not
+widen the current process's access. The existing update operation activates the
+approved package. A new installation requiring grants remains disabled until
+approval and an explicit enable.
+
+`DELETE /api/v2/admin/plugins/installations/{id}/permissions/approval` revokes
+current and pending grants and invalidates their managed credentials. Both
+mutations require `If-Match`: missing returns 428, stale returns 412, and an
+explicit wildcard requests overwrite under the shared API contract. Preconditions
+are evaluated inside the grant transaction. First-party clients use the exact
+reviewed tag and never silently retry approval with a new tag. After an uncertain
+write outcome, read current state before deciding to submit another change.
+
+These operations require an acting administrator and refuse scoped API keys.
+Plugin calls use an automatically managed key bound to their installation and
+the approving administrator. Existing route and object authority checks still
+apply. The SDK broker supplies credentials only to the current package generation;
+every authenticated request checks the live installation grant. Disable,
+revocation and uninstall therefore reject already-issued credentials on other
+API nodes as well. See [plugin permission architecture](architecture/plugin-permissions.md)
+for authority, update and restore invariants.
+
+## Catalog settings
+
 Catalog settings and environment provisioning for plugins. Plugin repositories,
 the catalog listing, and installations are in
 [plugin administration](admin-api.md#plugin-administration). All operations

@@ -132,6 +132,7 @@ func (s *Service) TestGlobalConfigWithClears(
 		return err
 	}
 
+	submitted := value
 	value, err = s.prepareStagedGlobalConfig(ctx, installationID, manifest, key, value, clearSecrets, func(err error) error {
 		return &ConnectionTestError{Message: err.Error(), Cause: err}
 	})
@@ -144,7 +145,7 @@ func (s *Service) TestGlobalConfigWithClears(
 		}
 	}
 
-	configEntries, err := s.mergedGlobalConfigEntries(ctx, installationID, key, value)
+	configEntries, unchanged, err := s.connectionTestConfig(ctx, installationID, manifest, key, value, submitted, clearSecrets)
 	if err != nil {
 		return err
 	}
@@ -153,12 +154,19 @@ func (s *Service) TestGlobalConfigWithClears(
 	if err != nil {
 		return err
 	}
+	hostAPIInstallationID := 0
+	if unchanged {
+		hostAPIInstallationID = installation.ID
+	}
 	testInstallationID := -int(s.testConfigSeq.Add(1))
 	client, err := s.host.Start(ctx, pluginhost.StartRequest{
-		InstallationID: testInstallationID,
-		BinaryPath:     binaryPath,
-		Manifest:       manifest,
-		Config:         configEntries,
+		InstallationID:        testInstallationID,
+		HostAPIInstallationID: hostAPIInstallationID,
+		InstallationPath:      installation.InstallPath,
+		RuntimeGeneration:     installation.RuntimeGeneration,
+		BinaryPath:            binaryPath,
+		Manifest:              manifest,
+		Config:                configEntries,
 	})
 	if err != nil {
 		return &ConnectionTestError{
@@ -437,18 +445,27 @@ func (s *Service) storedGlobalConfigs(ctx context.Context, installationID int) (
 	return configsByKey, nil
 }
 
-func (s *Service) mergedGlobalConfigEntries(
+// connectionTestConfig grants host API authority only to tests of saved settings.
+// A draft destination must not receive the installation's bearer credential,
+// even when the plugin has no configuration fields marked as secrets.
+func (s *Service) connectionTestConfig(
 	ctx context.Context,
 	installationID int,
+	manifest *pluginv1.PluginManifest,
 	key string,
-	value map[string]any,
-) ([]*pluginv1.ConfigEntry, error) {
+	value, submitted map[string]any,
+	clearSecrets []string,
+) ([]*pluginv1.ConfigEntry, bool, error) {
 	configsByKey, err := s.storedGlobalConfigs(ctx, installationID)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
+	unchanged := len(clearSecrets) == 0 && !stagedConfigChangesSettings(
+		manifest, key, value, configsByKey[key], submitted, GlobalConfigSecretPaths(manifest, key),
+	)
 	configsByKey[key] = cloneConfigMap(value)
-	return configEntriesFromValues(configsByKey, installationID)
+	entries, err := configEntriesFromValues(configsByKey, installationID)
+	return entries, unchanged, err
 }
 
 func configEntriesFromValues(

@@ -54,6 +54,10 @@ vi.mock("@/hooks/queries/admin/plugins", () => ({
   useSavePluginTaskBinding: () => ({ mutate: saveTaskBindingMock, isPending: false }),
 }));
 
+vi.mock("@/components/admin/plugins/PluginPermissionsPanel", () => ({
+  PluginPermissionsPanel: () => null,
+}));
+
 vi.mock("@/lib/buildPluginHref", () => ({
   navigateToPluginRoute: vi.fn(),
 }));

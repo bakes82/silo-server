@@ -111,15 +111,20 @@ const DefaultPublishEventRatePerSec = 100
 // the pluginID is fixed at construction.
 type RuntimeHostServer struct {
 	pluginv1.UnimplementedRuntimeHostServer
+	pluginv1.UnimplementedHostAPICredentialsServer
 	publisher EventPublisher
 	libs      LibraryLister
 	catalog   CatalogPresenceLookup
 	pluginID  string
 	limiter   *rate.Limiter
 
-	installedPlugins InstalledPluginLister
-	configSetter     GlobalConfigSetter
-	installationID   int
+	hostAPICredentials    HostAPICredentialSource
+	hostAPIInstallationID int
+	installationPath      string
+	runtimeGeneration     int64
+	installedPlugins      InstalledPluginLister
+	configSetter          GlobalConfigSetter
+	installationID        int
 
 	hostInfo      HostInfoFunc
 	instanceState InstanceStateStore
@@ -135,15 +140,21 @@ type RuntimeHostServer struct {
 
 // RuntimeHostOptions configures a RuntimeHostServer for one plugin instance.
 type RuntimeHostOptions struct {
-	Publisher          EventPublisher
-	Libraries          LibraryLister
-	Catalog            CatalogPresenceLookup
-	InstalledPlugins   InstalledPluginLister
-	GlobalConfigSetter GlobalConfigSetter
-	HostInfo           HostInfoFunc
-	InstanceState      InstanceStateStore
-	NetworkAccess      NetworkAccessBroker
-	Logger             hclog.Logger
+	// HostAPIInstallationID is host-stamped authority for a temporary
+	// configuration check; it never changes the process ID of other services.
+	HostAPIInstallationID int
+	HostAPICredentials    HostAPICredentialSource
+	InstallationPath      string
+	RuntimeGeneration     int64
+	Publisher             EventPublisher
+	Libraries             LibraryLister
+	Catalog               CatalogPresenceLookup
+	InstalledPlugins      InstalledPluginLister
+	GlobalConfigSetter    GlobalConfigSetter
+	HostInfo              HostInfoFunc
+	InstanceState         InstanceStateStore
+	NetworkAccess         NetworkAccessBroker
+	Logger                hclog.Logger
 	// EventRatePerSec caps PublishEvent; <= 0 takes DefaultPublishEventRatePerSec.
 	EventRatePerSec int
 
@@ -162,10 +173,17 @@ type RuntimeHostOptions struct {
 // plugin instance.
 func NewRuntimeHostServerWithOptions(opts RuntimeHostOptions) *RuntimeHostServer {
 	s := NewRuntimeHostServerWithRate(opts.Publisher, opts.Libraries, opts.PluginID, opts.EventRatePerSec)
+	s.hostAPICredentials = opts.HostAPICredentials
+	s.installationPath = opts.InstallationPath
+	s.runtimeGeneration = opts.RuntimeGeneration
 	s.catalog = opts.Catalog
 	s.installedPlugins = opts.InstalledPlugins
 	s.configSetter = opts.GlobalConfigSetter
 	s.installationID = opts.InstallationID
+	s.hostAPIInstallationID = opts.InstallationID
+	if opts.InstallationID < 0 {
+		s.hostAPIInstallationID = opts.HostAPIInstallationID
+	}
 	s.hostInfo = opts.HostInfo
 	s.instanceState = opts.InstanceState
 	s.networkAccess = opts.NetworkAccess

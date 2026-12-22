@@ -448,7 +448,11 @@ A missing `values` member (`update_plugin_settings_values_required.json`):
 ```
 
 `GET /api/v2/settings/plugins` returns the same installation objects in `{items}`
-(`list_plugin_settings_ok.json`); an installation id that names nothing is `404`
+(`list_plugin_settings_ok.json`). Enabled plugins whose active required host API
+permissions lack a usable grant are omitted; reading or writing their user settings
+returns `404`. Reapproval makes them available again. A pending update awaiting
+approval does not hide an approved active version, and denied optional permissions
+do not hide the plugin. An installation id that names nothing is `404`
 (`get_plugin_settings_not_found.json`):
 
 ```json

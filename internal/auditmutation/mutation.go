@@ -116,9 +116,15 @@ func RecordMutations(ctx context.Context, tx pgx.Tx, action, targetType string, 
 		pattern = route.RoutePattern()
 	}
 	recordedChanges := changes
+	if lc.PluginInstallationID != nil && *lc.PluginInstallationID > 0 {
+		installation := strconv.Itoa(*lc.PluginInstallationID)
+		recordedChanges = append(append([]Change(nil), recordedChanges...), Change{
+			Field: "plugin_installation_id", After: &installation,
+		})
+	}
 	if lc.DelegatedActorUserID != nil && *lc.DelegatedActorUserID > 0 {
 		delegated := strconv.Itoa(*lc.DelegatedActorUserID)
-		recordedChanges = append(append([]Change(nil), changes...), Change{
+		recordedChanges = append(append([]Change(nil), recordedChanges...), Change{
 			Field: "delegated_actor_user_id",
 			After: &delegated,
 		})

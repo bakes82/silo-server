@@ -173,14 +173,15 @@ func (am *AuthMiddleware) RequireAuth(next http.Handler) http.Handler {
 			am.apiKeyLastUsed.Touch(apiKey.ID)
 
 			claims = &auth.Claims{
-				UserID:          user.ID,
-				Role:            user.Role,
-				SessionID:       "",
-				TokenType:       auth.TokenTypeAPIKey,
-				APIKeyID:        apiKey.ID,
-				RateTier:        apiKey.RateTier,
-				APIKeyScopes:    apiKey.Scopes,
-				APIKeyProfileID: apiKey.ProfileID,
+				UserID:               user.ID,
+				Role:                 user.Role,
+				SessionID:            "",
+				TokenType:            auth.TokenTypeAPIKey,
+				APIKeyID:             apiKey.ID,
+				PluginInstallationID: apiKey.PluginInstallationID,
+				RateTier:             apiKey.RateTier,
+				APIKeyScopes:         apiKey.Scopes,
+				APIKeyProfileID:      apiKey.ProfileID,
 			}
 			if apiKey.ProfileID != "" {
 				// A bound key is a profile's credential, never the
@@ -239,6 +240,7 @@ func (am *AuthMiddleware) RequireAuth(next http.Handler) http.Handler {
 			lc.UserID = &uid
 			lc.ImpersonatorUserID = claims.ImpersonatorUserID
 			lc.SessionID = claims.SessionID
+			lc.PluginInstallationID = claims.PluginInstallationID
 			if len(claims.APIKeyScopes) > 0 {
 				if raw := strings.TrimSpace(r.Header.Get(HeaderActingOnBehalfOf)); raw != "" {
 					if delegatedID, err := strconv.Atoi(raw); err == nil && delegatedID > 0 {

@@ -4295,6 +4295,8 @@ export interface PluginInstallation {
   repo_url?: string;
   presentation?: PluginPresentation;
   updates_paused: boolean;
+  /** Installed or pending-update required permissions need administrator review. */
+  permissions_pending?: boolean;
   /** The last automatic update that failed; absent when the last check did not fail. */
   update_failure?: PluginUpdateFailure | null;
   /** The release signature check of the installed package. */

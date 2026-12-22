@@ -24,7 +24,7 @@ type APIKeyStore interface {
 	Delete(ctx context.Context, id int64, userID int) error
 	DeleteByAdmin(ctx context.Context, id int64) error
 	UpdateTier(ctx context.Context, id int64, tier string) error
-	GetMetadataByID(ctx context.Context, id int64) (*models.APIKeyMetadata, error)
+	GetManagementMetadataByID(ctx context.Context, id int64) (*models.APIKeyMetadata, error)
 	ListAllPage(ctx context.Context, after *auth.APIKeyPageKey, limit int) ([]*models.APIKeyMetadataWithUser, bool, error)
 	UpdateTierConditional(ctx context.Context, id int64, tier string, guard auth.APIKeyPrecondition) (*models.APIKeyMetadata, error)
 	DeleteByAdminConditional(ctx context.Context, id int64, guard auth.APIKeyPrecondition) error
@@ -209,7 +209,7 @@ func (h *APIKeyHandler) checkOwnerKey(ctx context.Context, id int64) error {
 	if h.Owners == nil {
 		return nil
 	}
-	key, err := h.repo.GetMetadataByID(ctx, id)
+	key, err := h.repo.GetManagementMetadataByID(ctx, id)
 	if errors.Is(err, auth.ErrAPIKeyNotFound) {
 		return nil
 	}
@@ -299,7 +299,7 @@ func (h *APIKeyHandler) createAsActor(ctx context.Context, userID int, label str
 }
 
 func (h *APIKeyHandler) GetAdminAPIKey(ctx context.Context, id int64) (*APIKeyConfiguration, error) {
-	key, err := h.repo.GetMetadataByID(ctx, id)
+	key, err := h.repo.GetManagementMetadataByID(ctx, id)
 	if err != nil {
 		return nil, err
 	}

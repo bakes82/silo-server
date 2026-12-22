@@ -649,6 +649,7 @@ func registerAll(reg *Registry) {
 	registerAdminPluginRepositoryUpdate(reg)
 	registerAdminPluginRepositoryDelete(reg)
 	registerAdminPluginInventory(reg)
+	registerAdminPluginPermissions(reg)
 	registerAdminPluginProvisioning(reg)
 	registerAdminPluginConfiguration(reg)
 	registerAdminPluginGroupMapping(reg)

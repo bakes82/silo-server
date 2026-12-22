@@ -565,6 +565,29 @@ func TestScopedAPIKeyDelegatedAuditAttribution(t *testing.T) {
 	}
 }
 
+func TestManagedPluginKeyAuditAttribution(t *testing.T) {
+	installationID := 7
+	key := &models.APIKey{ID: 9, UserID: 1, Key: "sa_test", Scopes: []string{auth.ScopeAdminUsers}, PluginInstallationID: &installationID}
+	owner := &models.User{ID: 1, Role: models.RoleAdmin, Enabled: true}
+	am := NewAuthMiddleware(nil, nil, &fakeAPIKeyValidator{key: key}, &fakeAPIKeyUserLoader{user: owner})
+	lc := &activitylog.LogContext{}
+	req := httptest.NewRequest(http.MethodGet, "/api/v2/admin/users", nil)
+	req = req.WithContext(activitylog.SetLogContext(req.Context(), lc))
+	req.Header.Set("Authorization", "Bearer sa_test")
+	req.Header.Set(HeaderActingOnBehalfOf, "42")
+	response := httptest.NewRecorder()
+	am.RequireAuth(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		claims := GetClaims(r.Context())
+		if claims.PluginInstallationID == nil || *claims.PluginInstallationID != installationID {
+			t.Fatal("installation missing from authenticated claims")
+		}
+		w.WriteHeader(http.StatusOK)
+	})).ServeHTTP(response, req)
+	if response.Code != http.StatusOK || lc.PluginInstallationID == nil || *lc.PluginInstallationID != installationID || lc.UserID == nil || *lc.UserID != owner.ID || lc.DelegatedActorUserID == nil || *lc.DelegatedActorUserID != 42 {
+		t.Fatalf("managed key lost installation, approving account, or delegated actor: status=%d context=%+v", response.Code, lc)
+	}
+}
+
 func TestRequireAuthRejectsAdminAudienceScopeForDemotedUser(t *testing.T) {
 	run := func(role string, scopes []string, path string) int {
 		key := &models.APIKey{ID: 12, UserID: 7, Key: "sa_test", Scopes: scopes}

@@ -2640,3 +2640,24 @@
 # external ID resolution, live collection badges, and viewer access scoping.
 ./internal/overlays TestCustomOverlayCRUDAndItemsSyncDB
 ./internal/overlays TestCustomOverlayCollectionSourceDB
+
+# Installation-bound plugin credentials, package consent, and historical restore safety.
+./internal/auth TestPluginPermissionLifecycleDB
+./internal/auth TestPluginPermissionDeclarationDB
+./internal/plugins TestProvisionPermissionProposalSurvivesRollbackDB
+./internal/backup TestPluginAPIKeyOlderSchemaRestoreDB
+./internal/backup TestPluginPermissionLiveRestoreDB
+
+# Native API wiring must decrypt approved installation grants when enabling.
+./internal/api TestV2ApprovedPluginCanEnableDB
+
+# Revoked required grants hide plugin links while management and held updates remain available.
+./internal/api/handlers TestPluginNavigationFollowsRequiredGrantsDB
+
+# Managed plugin credentials stay outside personal key management and retain their binding.
+./internal/auth TestPluginAPIKeyManagementIsolationDB
+./internal/auth TestPluginAPIKeyBindingDB
+./internal/auth TestPluginPermissionCommittedResponseDB
+./internal/plugins TestPermissionlessGrantInitializationDB
+./internal/plugins TestAutoUpdatePermissionHoldDB
+./internal/plugins TestServicePermissionHoldNotifiesAfterCommitDB

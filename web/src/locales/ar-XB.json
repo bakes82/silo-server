@@ -4839,6 +4839,96 @@
       "value": "\u200F\u202EDownloads on\u202C"
     }
   ],
+  "web.admin.access.groups.card.evictionOn": [
+    {
+      "type": 0,
+      "value": "\u200F\u202EPriority eviction\u202C"
+    }
+  ],
+  "web.admin.access.groups.card.groupStreams": [
+    {
+      "type": 6,
+      "value": "count",
+      "options": {
+        "one": {
+          "value": [
+            {
+              "type": 0,
+              "value": "\u200F"
+            },
+            {
+              "type": 1,
+              "value": "count_text"
+            },
+            {
+              "type": 0,
+              "value": "\u202E group stream\u202C"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 0,
+              "value": "\u200F"
+            },
+            {
+              "type": 1,
+              "value": "count_text"
+            },
+            {
+              "type": 0,
+              "value": "\u202E group streams\u202C"
+            }
+          ]
+        }
+      },
+      "offset": 0,
+      "pluralType": "cardinal"
+    }
+  ],
+  "web.admin.access.groups.card.groupTranscodes": [
+    {
+      "type": 6,
+      "value": "count",
+      "options": {
+        "one": {
+          "value": [
+            {
+              "type": 0,
+              "value": "\u200F"
+            },
+            {
+              "type": 1,
+              "value": "count_text"
+            },
+            {
+              "type": 0,
+              "value": "\u202E group transcode\u202C"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 0,
+              "value": "\u200F"
+            },
+            {
+              "type": 1,
+              "value": "count_text"
+            },
+            {
+              "type": 0,
+              "value": "\u202E group transcodes\u202C"
+            }
+          ]
+        }
+      },
+      "offset": 0,
+      "pluralType": "cardinal"
+    }
+  ],
   "web.admin.access.groups.card.libraryCount": [
     {
       "type": 6,
@@ -4923,6 +5013,16 @@
       "pluralType": "cardinal"
     }
   ],
+  "web.admin.access.groups.card.priority": [
+    {
+      "type": 0,
+      "value": "\u200F\u202EPriority \u202C"
+    },
+    {
+      "type": 1,
+      "value": "priority"
+    }
+  ],
   "web.admin.access.groups.card.requestsOff": [
     {
       "type": 0,
@@ -4985,6 +5085,58 @@
       "pluralType": "cardinal"
     }
   ],
+  "web.admin.access.groups.card.streamsPerAccount": [
+    {
+      "type": 6,
+      "value": "count",
+      "options": {
+        "one": {
+          "value": [
+            {
+              "type": 0,
+              "value": "\u200F"
+            },
+            {
+              "type": 1,
+              "value": "count_text"
+            },
+            {
+              "type": 0,
+              "value": "\u202E stream / account\u202C"
+            }
+          ]
+        },
+        "other": {
+          "value": [
+            {
+              "type": 0,
+              "value": "\u200F"
+            },
+            {
+              "type": 1,
+              "value": "count_text"
+            },
+            {
+              "type": 0,
+              "value": "\u202E streams / account\u202C"
+            }
+          ]
+        }
+      },
+      "offset": 0,
+      "pluralType": "cardinal"
+    }
+  ],
+  "web.admin.access.groups.card.subGroupOf": [
+    {
+      "type": 0,
+      "value": "\u200F\u202ESub-group of \u202C"
+    },
+    {
+      "type": 1,
+      "value": "parent"
+    }
+  ],
   "web.admin.access.groups.changes.allPermissions": [
     {
       "type": 0,
@@ -5025,6 +5177,18 @@
     {
       "type": 0,
       "value": "\u200F\u202EDownloads\u202C"
+    }
+  ],
+  "web.admin.access.groups.changes.groupStreams": [
+    {
+      "type": 0,
+      "value": "\u200F\u202EGroup stream pool\u202C"
+    }
+  ],
+  "web.admin.access.groups.changes.groupTranscodes": [
+    {
+      "type": 0,
+      "value": "\u200F\u202EGroup transcode pool\u202C"
     }
   ],
   "web.admin.access.groups.changes.householdProfiles": [
@@ -5107,6 +5271,12 @@
     {
       "type": 0,
       "value": "\u200F\u202ERequests\u202C"
+    }
+  ],
+  "web.admin.access.groups.changes.streamPriority": [
+    {
+      "type": 0,
+      "value": "\u200F\u202EDefault stream priority\u202C"
     }
   ],
   "web.admin.access.groups.changes.unlimited": [
@@ -5919,6 +6089,72 @@
       "value": "\u200F\u202ENew group\u202C"
     }
   ],
+  "web.admin.access.groups.parent.cannotBeDefault": [
+    {
+      "type": 0,
+      "value": "\u200F\u202ESub-groups cannot be set as the server default group.\u202C"
+    }
+  ],
+  "web.admin.access.groups.parent.ceilingSummary": [
+    {
+      "type": 0,
+      "value": "\u200F\u202EParent ceiling (\u202C"
+    },
+    {
+      "type": 1,
+      "value": "parent"
+    },
+    {
+      "type": 0,
+      "value": "\u202E): group streams \u202C"
+    },
+    {
+      "type": 1,
+      "value": "streams"
+    },
+    {
+      "type": 0,
+      "value": "\u202E, group transcodes \u202C"
+    },
+    {
+      "type": 1,
+      "value": "transcodes"
+    },
+    {
+      "type": 0,
+      "value": "\u202E.\u202C"
+    }
+  ],
+  "web.admin.access.groups.parent.help": [
+    {
+      "type": 0,
+      "value": "\u200F\u202ENest under a top-level group (1 level max) to share its pool ceiling and tighten settings for a sub-tier.\u202C"
+    }
+  ],
+  "web.admin.access.groups.parent.label": [
+    {
+      "type": 0,
+      "value": "\u200F\u202EParent access group\u202C"
+    }
+  ],
+  "web.admin.access.groups.parent.lockedDefault": [
+    {
+      "type": 0,
+      "value": "\u200F\u202EThe server default group must stay top-level.\u202C"
+    }
+  ],
+  "web.admin.access.groups.parent.lockedHasChildren": [
+    {
+      "type": 0,
+      "value": "\u200F\u202EGroups that have sub-groups cannot be nested under another parent.\u202C"
+    }
+  ],
+  "web.admin.access.groups.parent.none": [
+    {
+      "type": 0,
+      "value": "\u200F\u202ENone (top-level group)\u202C"
+    }
+  ],
   "web.admin.access.groups.permissions.allowAll": [
     {
       "type": 0,
@@ -6153,10 +6389,82 @@
       "value": "\u200F\u202EMembers may play items that need audio conversion without video encoding.\u202C"
     }
   ],
+  "web.admin.access.groups.streams.evictPausedFirst": [
+    {
+      "type": 0,
+      "value": "\u200F\u202EEvict paused streams first\u202C"
+    }
+  ],
+  "web.admin.access.groups.streams.evictPausedFirstDescription": [
+    {
+      "type": 0,
+      "value": "\u200F\u202EAmong lowest-priority active streams, stop paused ones before actively playing ones.\u202C"
+    }
+  ],
+  "web.admin.access.groups.streams.evictionLongestRemaining": [
+    {
+      "type": 0,
+      "value": "\u200F\u202EEvict lowest priority (longest time remaining)\u202C"
+    }
+  ],
+  "web.admin.access.groups.streams.evictionNewestStarted": [
+    {
+      "type": 0,
+      "value": "\u200F\u202EEvict lowest priority (most recently started)\u202C"
+    }
+  ],
+  "web.admin.access.groups.streams.evictionNone": [
+    {
+      "type": 0,
+      "value": "\u200F\u202EBlock new stream (eviction off)\u202C"
+    }
+  ],
+  "web.admin.access.groups.streams.evictionOldestStarted": [
+    {
+      "type": 0,
+      "value": "\u200F\u202EEvict lowest priority (oldest running)\u202C"
+    }
+  ],
+  "web.admin.access.groups.streams.evictionPolicy": [
+    {
+      "type": 0,
+      "value": "\u200F\u202EWhen group pool is full\u202C"
+    }
+  ],
+  "web.admin.access.groups.streams.evictionShortestRemaining": [
+    {
+      "type": 0,
+      "value": "\u200F\u202EEvict lowest priority (shortest time remaining)\u202C"
+    }
+  ],
+  "web.admin.access.groups.streams.groupMax": [
+    {
+      "type": 0,
+      "value": "\u200F\u202EGroup max streams\u202C"
+    }
+  ],
+  "web.admin.access.groups.streams.groupMaxTranscodes": [
+    {
+      "type": 0,
+      "value": "\u200F\u202EGroup max transcodes\u202C"
+    }
+  ],
+  "web.admin.access.groups.streams.groupPoolHelp": [
+    {
+      "type": 0,
+      "value": "\u200F\u202EShared concurrent cap across all members in this group combined. Both per-account and group limits apply.\u202C"
+    }
+  ],
   "web.admin.access.groups.streams.heading": [
     {
       "type": 0,
       "value": "\u200F\u202EConcurrent streams\u202C"
+    }
+  ],
+  "web.admin.access.groups.streams.matchGroupLimit": [
+    {
+      "type": 0,
+      "value": "\u200F\u202EMatch group limit\u202C"
     }
   ],
   "web.admin.access.groups.streams.max": [
@@ -6165,10 +6473,618 @@
       "value": "\u200F\u202EMax streams\u202C"
     }
   ],
+  "web.admin.access.groups.streams.maxExceedsGroup": [
+    {
+      "type": 0,
+      "value": "\u200F\u202EMax streams (\u202C"
+    },
+    {
+      "type": 1,
+      "value": "max"
+    },
+    {
+      "type": 0,
+      "value": "\u202E) cannot exceed Group max streams (\u202C"
+    },
+    {
+      "type": 1,
+      "value": "group"
+    },
+    {
+      "type": 0,
+      "value": "\u202E).\u202C"
+    }
+  ],
   "web.admin.access.groups.streams.maxTranscodes": [
     {
       "type": 0,
       "value": "\u200F\u202EMax transcodes\u202C"
+    }
+  ],
+  "web.admin.access.groups.streams.maxTranscodesExceedsGroup": [
+    {
+      "type": 0,
+      "value": "\u200F\u202EMax transcodes (\u202C"
+    },
+    {
+      "type": 1,
+      "value": "max"
+    },
+    {
+      "type": 0,
+      "value": "\u202E) cannot exceed Group max transcodes (\u202C"
+    },
+    {
+      "type": 1,
+      "value": "group"
+    },
+    {
+      "type": 0,
+      "value": "\u202E).\u202C"
+    }
+  ],
+  "web.admin.access.groups.streams.perAccountHelp": [
+    {
+      "type": 0,
+      "value": "\u200F\u202EDefault limit for each member account individually, unless overridden on that account.\u202C"
+    }
+  ],
+  "web.admin.access.groups.streams.priority": [
+    {
+      "type": 0,
+      "value": "\u200F\u202EDefault stream priority\u202C"
+    }
+  ],
+  "web.admin.access.groups.streams.priorityHelp": [
+    {
+      "type": 0,
+      "value": "\u200F\u202EHigher priority members can preempt lower-priority streams when priority eviction is enabled. Individual accounts can override this value.\u202C"
+    }
+  ],
+  "web.admin.access.groups.streams.priorityHint": [
+    {
+      "type": 0,
+      "value": "\u200F\u202EHigher wins (e.g. 100, 110)\u202C"
+    }
+  ],
+  "web.admin.access.groups.streams.simulate": [
+    {
+      "type": 0,
+      "value": "\u200F\u202ESimulate limits\u202C"
+    }
+  ],
+  "web.admin.access.groups.streams.simulator.accountCap": [
+    {
+      "type": 0,
+      "value": "\u200F\u202EPer-account cap: \u202C"
+    },
+    {
+      "type": 1,
+      "value": "streams"
+    },
+    {
+      "type": 0,
+      "value": "\u202E streams · \u202C"
+    },
+    {
+      "type": 1,
+      "value": "transcodes"
+    },
+    {
+      "type": 0,
+      "value": "\u202E transcodes\u202C"
+    }
+  ],
+  "web.admin.access.groups.streams.simulator.activeSummary": [
+    {
+      "type": 0,
+      "value": "\u200F\u202EActive: \u202C"
+    },
+    {
+      "type": 1,
+      "value": "active"
+    },
+    {
+      "type": 0,
+      "value": "\u202E (\u202C"
+    },
+    {
+      "type": 1,
+      "value": "transcodes"
+    },
+    {
+      "type": 0,
+      "value": "\u202E transcode)\u202C"
+    }
+  ],
+  "web.admin.access.groups.streams.simulator.addDirect": [
+    {
+      "type": 0,
+      "value": "\u200F\u202E+ Direct\u202C"
+    }
+  ],
+  "web.admin.access.groups.streams.simulator.addTranscode": [
+    {
+      "type": 0,
+      "value": "\u200F\u202E+ Transcode\u202C"
+    }
+  ],
+  "web.admin.access.groups.streams.simulator.allowedDirect": [
+    {
+      "type": 0,
+      "value": "\u200F\u202EAllowed: \u202C"
+    },
+    {
+      "type": 1,
+      "value": "member"
+    },
+    {
+      "type": 0,
+      "value": "\u202E started a direct play stream.\u202C"
+    }
+  ],
+  "web.admin.access.groups.streams.simulator.allowedTranscode": [
+    {
+      "type": 0,
+      "value": "\u200F\u202EAllowed: \u202C"
+    },
+    {
+      "type": 1,
+      "value": "member"
+    },
+    {
+      "type": 0,
+      "value": "\u202E started a transcode stream.\u202C"
+    }
+  ],
+  "web.admin.access.groups.streams.simulator.deniedGroupStreams": [
+    {
+      "type": 0,
+      "value": "\u200F\u202EDenied (group_max_streams_exceeded): the group pool is full (\u202C"
+    },
+    {
+      "type": 1,
+      "value": "used"
+    },
+    {
+      "type": 0,
+      "value": "\u202E/\u202C"
+    },
+    {
+      "type": 1,
+      "value": "cap"
+    },
+    {
+      "type": 0,
+      "value": "\u202E), even if \u202C"
+    },
+    {
+      "type": 1,
+      "value": "member"
+    },
+    {
+      "type": 0,
+      "value": "\u202E has per-account room left.\u202C"
+    }
+  ],
+  "web.admin.access.groups.streams.simulator.deniedGroupTranscodes": [
+    {
+      "type": 0,
+      "value": "\u200F\u202EDenied for \u202C"
+    },
+    {
+      "type": 1,
+      "value": "member"
+    },
+    {
+      "type": 0,
+      "value": "\u202E: access group transcode pool full (\u202C"
+    },
+    {
+      "type": 1,
+      "value": "used"
+    },
+    {
+      "type": 0,
+      "value": "\u202E/\u202C"
+    },
+    {
+      "type": 1,
+      "value": "cap"
+    },
+    {
+      "type": 0,
+      "value": "\u202E) — group_max_transcodes_exceeded.\u202C"
+    }
+  ],
+  "web.admin.access.groups.streams.simulator.deniedNoLowerPriority": [
+    {
+      "type": 0,
+      "value": "\u200F\u202EDenied (group_max_streams_exceeded): pool is full and no active stream has strictly lower priority than \u202C"
+    },
+    {
+      "type": 1,
+      "value": "member"
+    },
+    {
+      "type": 0,
+      "value": "\u202E (\u202C"
+    },
+    {
+      "type": 1,
+      "value": "priority"
+    },
+    {
+      "type": 0,
+      "value": "\u202E).\u202C"
+    }
+  ],
+  "web.admin.access.groups.streams.simulator.deniedNoLowerPriorityTranscode": [
+    {
+      "type": 0,
+      "value": "\u200F\u202EDenied (group_max_transcodes_exceeded): transcode pool is full and no active transcode has strictly lower priority than \u202C"
+    },
+    {
+      "type": 1,
+      "value": "member"
+    },
+    {
+      "type": 0,
+      "value": "\u202E (\u202C"
+    },
+    {
+      "type": 1,
+      "value": "priority"
+    },
+    {
+      "type": 0,
+      "value": "\u202E).\u202C"
+    }
+  ],
+  "web.admin.access.groups.streams.simulator.deniedTranscodeDisabled": [
+    {
+      "type": 0,
+      "value": "\u200F\u202EDenied (transcoding_disabled): video transcoding is off for this group, so \u202C"
+    },
+    {
+      "type": 1,
+      "value": "member"
+    },
+    {
+      "type": 0,
+      "value": "\u202E cannot start a transcode.\u202C"
+    }
+  ],
+  "web.admin.access.groups.streams.simulator.deniedUserStreams": [
+    {
+      "type": 0,
+      "value": "\u200F\u202EDenied (max_streams_exceeded): \u202C"
+    },
+    {
+      "type": 1,
+      "value": "member"
+    },
+    {
+      "type": 0,
+      "value": "\u202E already reached their per-account limit (\u202C"
+    },
+    {
+      "type": 1,
+      "value": "used"
+    },
+    {
+      "type": 0,
+      "value": "\u202E/\u202C"
+    },
+    {
+      "type": 1,
+      "value": "cap"
+    },
+    {
+      "type": 0,
+      "value": "\u202E).\u202C"
+    }
+  ],
+  "web.admin.access.groups.streams.simulator.deniedUserTranscodes": [
+    {
+      "type": 0,
+      "value": "\u200F\u202EDenied (max_transcodes_exceeded): \u202C"
+    },
+    {
+      "type": 1,
+      "value": "member"
+    },
+    {
+      "type": 0,
+      "value": "\u202E already reached their per-account transcode limit (\u202C"
+    },
+    {
+      "type": 1,
+      "value": "used"
+    },
+    {
+      "type": 0,
+      "value": "\u202E/\u202C"
+    },
+    {
+      "type": 1,
+      "value": "cap"
+    },
+    {
+      "type": 0,
+      "value": "\u202E).\u202C"
+    }
+  ],
+  "web.admin.access.groups.streams.simulator.description": [
+    {
+      "type": 0,
+      "value": "\u200F\u202ETest how this group's per-account limits and shared group pool work together when multiple members start streams at the same time.\u202C"
+    }
+  ],
+  "web.admin.access.groups.streams.simulator.evictedDirect": [
+    {
+      "type": 0,
+      "value": "\u200F\u202EPreempted \u202C"
+    },
+    {
+      "type": 1,
+      "value": "victim"
+    },
+    {
+      "type": 0,
+      "value": "\u202E's \u202C"
+    },
+    {
+      "type": 1,
+      "value": "stream"
+    },
+    {
+      "type": 0,
+      "value": "\u202E (priority \u202C"
+    },
+    {
+      "type": 1,
+      "value": "victim_priority"
+    },
+    {
+      "type": 0,
+      "value": "\u202E) so \u202C"
+    },
+    {
+      "type": 1,
+      "value": "member"
+    },
+    {
+      "type": 0,
+      "value": "\u202E (priority \u202C"
+    },
+    {
+      "type": 1,
+      "value": "member_priority"
+    },
+    {
+      "type": 0,
+      "value": "\u202E) could start a direct stream.\u202C"
+    }
+  ],
+  "web.admin.access.groups.streams.simulator.evictedTranscode": [
+    {
+      "type": 0,
+      "value": "\u200F\u202EPreempted \u202C"
+    },
+    {
+      "type": 1,
+      "value": "victim"
+    },
+    {
+      "type": 0,
+      "value": "\u202E's \u202C"
+    },
+    {
+      "type": 1,
+      "value": "stream"
+    },
+    {
+      "type": 0,
+      "value": "\u202E (priority \u202C"
+    },
+    {
+      "type": 1,
+      "value": "victim_priority"
+    },
+    {
+      "type": 0,
+      "value": "\u202E) so \u202C"
+    },
+    {
+      "type": 1,
+      "value": "member"
+    },
+    {
+      "type": 0,
+      "value": "\u202E (priority \u202C"
+    },
+    {
+      "type": 1,
+      "value": "member_priority"
+    },
+    {
+      "type": 0,
+      "value": "\u202E) could start a transcode.\u202C"
+    }
+  ],
+  "web.admin.access.groups.streams.simulator.evictionMode": [
+    {
+      "type": 0,
+      "value": "\u200F\u202EPriority eviction: \u202C"
+    },
+    {
+      "type": 1,
+      "value": "mode"
+    }
+  ],
+  "web.admin.access.groups.streams.simulator.groupStreamsMeter": [
+    {
+      "type": 0,
+      "value": "\u200F\u202EGroup active streams\u202C"
+    }
+  ],
+  "web.admin.access.groups.streams.simulator.groupTranscodesMeter": [
+    {
+      "type": 0,
+      "value": "\u200F\u202EGroup active video transcodes\u202C"
+    }
+  ],
+  "web.admin.access.groups.streams.simulator.idlePrompt": [
+    {
+      "type": 0,
+      "value": "\u200F\u202EStart a direct play or transcode for any sample member to see whether Silo admits or denies it.\u202C"
+    }
+  ],
+  "web.admin.access.groups.streams.simulator.parentPoolBanner": [
+    {
+      "type": 0,
+      "value": "\u200F\u202EParent pool (\u202C"
+    },
+    {
+      "type": 1,
+      "value": "parent"
+    },
+    {
+      "type": 0,
+      "value": "\u202E): \u202C"
+    },
+    {
+      "type": 1,
+      "value": "used"
+    },
+    {
+      "type": 0,
+      "value": "\u202E / \u202C"
+    },
+    {
+      "type": 1,
+      "value": "cap"
+    },
+    {
+      "type": 0,
+      "value": "\u202E streams · \u202C"
+    },
+    {
+      "type": 1,
+      "value": "transcodes_used"
+    },
+    {
+      "type": 0,
+      "value": "\u202E / \u202C"
+    },
+    {
+      "type": 1,
+      "value": "transcodes_cap"
+    },
+    {
+      "type": 0,
+      "value": "\u202E transcodes\u202C"
+    }
+  ],
+  "web.admin.access.groups.streams.simulator.pausedBadge": [
+    {
+      "type": 0,
+      "value": "\u200F\u202EPaused\u202C"
+    }
+  ],
+  "web.admin.access.groups.streams.simulator.priorityAria": [
+    {
+      "type": 0,
+      "value": "\u200F\u202EStream priority for \u202C"
+    },
+    {
+      "type": 1,
+      "value": "member"
+    }
+  ],
+  "web.admin.access.groups.streams.simulator.priorityLabel": [
+    {
+      "type": 0,
+      "value": "\u200F\u202EPriority\u202C"
+    }
+  ],
+  "web.admin.access.groups.streams.simulator.reset": [
+    {
+      "type": 0,
+      "value": "\u200F\u202EStop all\u202C"
+    }
+  ],
+  "web.admin.access.groups.streams.simulator.stop": [
+    {
+      "type": 0,
+      "value": "\u200F\u202EStop\u202C"
+    }
+  ],
+  "web.admin.access.groups.streams.simulator.stopped": [
+    {
+      "type": 0,
+      "value": "\u200F\u202EStopped 1 stream for \u202C"
+    },
+    {
+      "type": 1,
+      "value": "member"
+    },
+    {
+      "type": 0,
+      "value": "\u202E.\u202C"
+    }
+  ],
+  "web.admin.access.groups.streams.simulator.streamChipDirect": [
+    {
+      "type": 0,
+      "value": "\u200F\u202EDirect · \u202C"
+    },
+    {
+      "type": 1,
+      "value": "minutes"
+    },
+    {
+      "type": 0,
+      "value": "\u202Em left\u202C"
+    }
+  ],
+  "web.admin.access.groups.streams.simulator.streamChipTranscode": [
+    {
+      "type": 0,
+      "value": "\u200F\u202ETranscode · \u202C"
+    },
+    {
+      "type": 1,
+      "value": "minutes"
+    },
+    {
+      "type": 0,
+      "value": "\u202Em left\u202C"
+    }
+  ],
+  "web.admin.access.groups.streams.simulator.title": [
+    {
+      "type": 0,
+      "value": "\u200F\u202ESimulate stream limits\u202C"
+    }
+  ],
+  "web.admin.access.groups.streams.simulator.togglePause": [
+    {
+      "type": 0,
+      "value": "\u200F\u202EPause\u202C"
+    }
+  ],
+  "web.admin.access.groups.streams.simulator.toggleResume": [
+    {
+      "type": 0,
+      "value": "\u200F\u202EResume\u202C"
+    }
+  ],
+  "web.admin.access.groups.streams.simulator.unlimited": [
+    {
+      "type": 0,
+      "value": "\u200F\u202EUnlimited\u202C"
     }
   ],
   "web.admin.access.groups.streams.videoTranscode": [
@@ -18850,6 +19766,46 @@
             }
           ]
         },
+        "group_max_streams": {
+          "value": [
+            {
+              "type": 0,
+              "value": "\u202Eshared group streams at once\u202C"
+            }
+          ]
+        },
+        "group_max_transcodes": {
+          "value": [
+            {
+              "type": 0,
+              "value": "\u202Eshared group transcodes at once\u202C"
+            }
+          ]
+        },
+        "parent_group_max_streams": {
+          "value": [
+            {
+              "type": 0,
+              "value": "\u202Eparent group streams at once\u202C"
+            }
+          ]
+        },
+        "parent_group_max_transcodes": {
+          "value": [
+            {
+              "type": 0,
+              "value": "\u202Eparent group transcodes at once\u202C"
+            }
+          ]
+        },
+        "stream_priority": {
+          "value": [
+            {
+              "type": 0,
+              "value": "\u202Estream priority\u202C"
+            }
+          ]
+        },
         "max_remote_stream_bitrate_kbps": {
           "value": [
             {
@@ -18991,6 +19947,46 @@
             {
               "type": 0,
               "value": "\u202Etranscodes at once\u202C"
+            }
+          ]
+        },
+        "group_max_streams": {
+          "value": [
+            {
+              "type": 0,
+              "value": "\u202Eshared group streams at once\u202C"
+            }
+          ]
+        },
+        "group_max_transcodes": {
+          "value": [
+            {
+              "type": 0,
+              "value": "\u202Eshared group transcodes at once\u202C"
+            }
+          ]
+        },
+        "parent_group_max_streams": {
+          "value": [
+            {
+              "type": 0,
+              "value": "\u202Eparent group streams at once\u202C"
+            }
+          ]
+        },
+        "parent_group_max_transcodes": {
+          "value": [
+            {
+              "type": 0,
+              "value": "\u202Eparent group transcodes at once\u202C"
+            }
+          ]
+        },
+        "stream_priority": {
+          "value": [
+            {
+              "type": 0,
+              "value": "\u202Estream priority\u202C"
             }
           ]
         },
@@ -65608,6 +66604,148 @@
       "value": "\u200F\u202EPlugins\u202C"
     }
   ],
+  "web.admin.plugins.permissions.approve": [
+    {
+      "type": 0,
+      "value": "\u200F\u202EApprove permissions\u202C"
+    }
+  ],
+  "web.admin.plugins.permissions.approveUpdate": [
+    {
+      "type": 0,
+      "value": "\u200F\u202EApprove update permissions\u202C"
+    }
+  ],
+  "web.admin.plugins.permissions.approved": [
+    {
+      "type": 0,
+      "value": "\u200F\u202EApproved\u202C"
+    }
+  ],
+  "web.admin.plugins.permissions.changed": [
+    {
+      "type": 0,
+      "value": "\u200F\u202EThis plugin’s permissions or update changed while you were reviewing them. Reload and review before approving again.\u202C"
+    }
+  ],
+  "web.admin.plugins.permissions.description": [
+    {
+      "type": 0,
+      "value": "\u200F\u202EApprove the server access this plugin needs. Silo manages its credentials automatically. Access remains tied to the approving administrator’s account.\u202C"
+    }
+  ],
+  "web.admin.plugins.permissions.enableAfterApproval": [
+    {
+      "type": 0,
+      "value": "\u200F\u202EApprove required permissions before enabling this plugin. Approval does not turn the plugin on.\u202C"
+    }
+  ],
+  "web.admin.plugins.permissions.loadError": [
+    {
+      "type": 0,
+      "value": "\u200F\u202ESilo could not load this plugin’s permissions.\u202C"
+    }
+  ],
+  "web.admin.plugins.permissions.needsApproval": [
+    {
+      "type": 0,
+      "value": "\u200F\u202ENeeds approval\u202C"
+    }
+  ],
+  "web.admin.plugins.permissions.notApproved": [
+    {
+      "type": 0,
+      "value": "\u200F\u202ENot approved\u202C"
+    }
+  ],
+  "web.admin.plugins.permissions.optional": [
+    {
+      "type": 0,
+      "value": "\u200F\u202EOptional\u202C"
+    }
+  ],
+  "web.admin.plugins.permissions.reload": [
+    {
+      "type": 0,
+      "value": "\u200F\u202EReload and review\u202C"
+    }
+  ],
+  "web.admin.plugins.permissions.reloadRequired": [
+    {
+      "type": 0,
+      "value": "\u200F\u202EReload the plugin’s permissions before saving. A strong ETag is required.\u202C"
+    }
+  ],
+  "web.admin.plugins.permissions.required": [
+    {
+      "type": 0,
+      "value": "\u200F\u202ERequired\u202C"
+    }
+  ],
+  "web.admin.plugins.permissions.revoke": [
+    {
+      "type": 0,
+      "value": "\u200F\u202ERevoke access\u202C"
+    }
+  ],
+  "web.admin.plugins.permissions.revokeDescription": [
+    {
+      "type": 0,
+      "value": "\u200F\u202EThe plugin will lose its approved server permissions. Any approval for a pending update will also be removed. Features that need this access will stop working.\u202C"
+    }
+  ],
+  "web.admin.plugins.permissions.revokeTitle": [
+    {
+      "type": 0,
+      "value": "\u200F\u202ERevoke this plugin’s access?\u202C"
+    }
+  ],
+  "web.admin.plugins.permissions.saveError": [
+    {
+      "type": 0,
+      "value": "\u200F\u202ESilo could not save this plugin’s permissions.\u202C"
+    }
+  ],
+  "web.admin.plugins.permissions.title": [
+    {
+      "type": 0,
+      "value": "\u200F\u202EPermissions\u202C"
+    }
+  ],
+  "web.admin.plugins.permissions.unavailable": [
+    {
+      "type": 0,
+      "value": "\u200F\u202EThe approved access is unavailable. Check that the plugin is enabled and the approving account is still an enabled administrator, then approve again if needed.\u202C"
+    }
+  ],
+  "web.admin.plugins.permissions.unsupported": [
+    {
+      "type": 0,
+      "value": "\u200F\u202ENot supported by this server\u202C"
+    }
+  ],
+  "web.admin.plugins.permissions.unsupportedRequired": [
+    {
+      "type": 0,
+      "value": "\u200F\u202EThis version requires permissions this server does not support. It cannot be approved.\u202C"
+    }
+  ],
+  "web.admin.plugins.permissions.updateDescription": [
+    {
+      "type": 0,
+      "value": "\u200F\u202EThe installed version keeps its current access. Approval applies only when this update is installed.\u202C"
+    }
+  ],
+  "web.admin.plugins.permissions.updateTitle": [
+    {
+      "type": 0,
+      "value": "\u200F\u202EPermissions for version \u202C"
+    },
+    {
+      "type": 1,
+      "value": "version"
+    }
+  ],
   "web.admin.plugins.provisioning.applied": [
     {
       "type": 0,
@@ -97492,6 +98630,24 @@
     {
       "type": 0,
       "value": "\u200F\u202EStreams from outside your network\u202C"
+    }
+  ],
+  "web.admin.users.detail.access.playback.streamPriority": [
+    {
+      "type": 0,
+      "value": "\u200F\u202EStream priority\u202C"
+    }
+  ],
+  "web.admin.users.detail.access.playback.streamPriorityHint": [
+    {
+      "type": 0,
+      "value": "\u200F\u202E0 = standard; higher wins when shared pool is full\u202C"
+    }
+  ],
+  "web.admin.users.detail.access.playback.streamPriorityInvalid": [
+    {
+      "type": 0,
+      "value": "\u200F\u202EEnter 0 or a whole number\u202C"
     }
   ],
   "web.admin.users.detail.access.playback.streams": [

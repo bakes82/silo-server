@@ -243,7 +243,7 @@ type ownerKeyStore struct {
 	changed bool
 }
 
-func (s *ownerKeyStore) GetMetadataByID(context.Context, int64) (*models.APIKeyMetadata, error) {
+func (s *ownerKeyStore) GetManagementMetadataByID(context.Context, int64) (*models.APIKeyMetadata, error) {
 	return &models.APIKeyMetadata{ID: 5, UserID: testOwnerID}, nil
 }
 func (s *ownerKeyStore) DeleteByAdmin(context.Context, int64) error { s.changed = true; return nil }

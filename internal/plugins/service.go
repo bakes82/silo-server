@@ -81,6 +81,7 @@ type serviceConfigStore interface {
 }
 
 type Service struct {
+	permissions    *PermissionService
 	repositories   *RepositoryStore
 	installations  serviceInstallationStore
 	configs        serviceConfigStore
@@ -666,6 +667,11 @@ func (s *Service) applyReplacement(ctx context.Context, existing *Installation, 
 	}
 	result, err := prepared.Apply(ctx)
 	if err != nil {
+		if errors.Is(err, ErrPermissionsRequired) {
+			// Apply committed a review proposal while retaining the running
+			// package. Open administrator views must see that durable change.
+			s.OnLifecycleChange(ctx)
+		}
 		return nil, err
 	}
 	s.InvalidateInstallationCache()
@@ -801,10 +807,12 @@ func (s *Service) start(ctx context.Context, installationID int, allowResident b
 		return nil, err
 	}
 	client, err = s.host.Start(ctx, pluginhost.StartRequest{
-		InstallationID: installation.ID,
-		BinaryPath:     binaryPath,
-		Manifest:       manifest,
-		Config:         configEntries,
+		InstallationID:    installation.ID,
+		InstallationPath:  installation.InstallPath,
+		RuntimeGeneration: installation.RuntimeGeneration,
+		BinaryPath:        binaryPath,
+		Manifest:          manifest,
+		Config:            configEntries,
 		// Every RPC to a lazily started plugin resolves its client through
 		// ensureClient, which starts it again. A resident is the
 		// supervisor's to keep up, and a plugin declaring stay_running

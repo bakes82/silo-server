@@ -127,6 +127,10 @@ type carrySpec struct {
 	// the restored data: carried without it, the credential would be wider
 	// than it is live.
 	binding *carryBinding
+	// nullableRefs names descriptive references (column -> "table.key") that
+	// become NULL when absent from the restored data, without dropping the row.
+	// Authority-bearing references must use owners or binding instead.
+	nullableRefs map[string]string
 	// restoredStay keeps the restored rows on a full restore: a live row
 	// replaces the one with its key, and every other restored row stays, so
 	// a full restore with no live server to carry from keeps them all.
@@ -247,7 +251,8 @@ var secretTables = []secretTable{
 	{name: tableAPIKeys, handling: secretCarried, why: "API keys", carry: &carrySpec{
 		key: "id", same: []string{"id", columnUserID, "key_hash", "key_prefix"}, credential: everyRow,
 		owned: ownerCarried(columnUserID), owners: []string{columnUserID},
-		describe: `format('API key %s %L (account %s)', r.id, r.label, r.user_id)`,
+		ownedForColumns: pluginAPIKeyCarryOwner,
+		describe:        `format('API key %s %L (account %s)', r.id, r.label, r.user_id)`,
 		// A key bound to a profile acts only as that profile. Carried into
 		// a backup taken before keys could be bound, it would become an
 		// account key that names any profile.
@@ -407,6 +412,12 @@ var secretTables = []secretTable{
 	{name: tablePluginProvisionOwnership, handling: secretCarried, why: "deployment plugin ownership", carry: &carrySpec{
 		key: columnInstallation, same: []string{columnInstallation}, credential: everyRow, owned: pluginInstalled,
 		describe: `format('deployment ownership of plugin installation %s', r.plugin_installation_id)`,
+	}},
+	{name: "plugin_permission_grants", handling: secretCarried, why: "administrator-approved plugin host API permissions and managed credentials", carry: &carrySpec{
+		key: columnInstallation, same: []string{columnInstallation}, credential: everyRow,
+		owned:        pluginInstalled,
+		nullableRefs: map[string]string{"approved_by_user_id": "users.id"},
+		describe:     `format('host API permissions of plugin installation %s', r.plugin_installation_id)`,
 	}},
 	{name: "plugin_instance_state", handling: secretCarried, why: "plugin state, which may hold an outside account's tokens", carry: &carrySpec{
 		key: "plugin_installation_id, host_scope, state_key", same: []string{columnInstallation, "host_scope", "state_key"}, credential: everyRow, owned: pluginInstalled,
@@ -893,6 +904,10 @@ func (t secretTable) carryInto(ctx context.Context, tx pgx.Tx, live string, resu
 	values := make([]string, len(columns))
 	for i, col := range columns {
 		values[i] = "r." + col
+		if ref, ok := c.nullableRefs[col]; ok {
+			table, key, _ := strings.Cut(ref, ".")
+			values[i] = fmt.Sprintf("CASE WHEN EXISTS (SELECT 1 FROM %s x WHERE x.%s = r.%s) THEN r.%s ELSE NULL END", table, key, col, col)
+		}
 		if l := c.limit; l != nil && col == l.column {
 			values[i] = fmt.Sprintf("(r.%s AND (%s))", col, l.keep)
 			limited, err := collectStrings(ctx, tx, fmt.Sprintf(`SELECT %s FROM %s WHERE (%s) AND r.%s AND NOT (%s)`, c.describe, rows, owned, col, l.keep), live)
@@ -968,4 +983,13 @@ func pauseGroupMappings(ctx context.Context, tx pgx.Tx, result *CarriedCredentia
 		return fmt.Errorf("clearing recorded group memberships: %w", err)
 	}
 	return nil
+}
+
+// A plugin key must never become a personal key when restoring an older schema.
+func pluginAPIKeyCarryOwner(columns []string) string {
+	owned := ownerCarried(columnUserID)
+	if !slices.Contains(columns, columnInstallation) {
+		return owned + ` AND NOT EXISTS (SELECT 1 FROM json_array_elements($1::json) j WHERE j->>'id'=r.id::text AND j->>'plugin_installation_id' IS NOT NULL)`
+	}
+	return owned + ` AND (r.plugin_installation_id IS NULL OR ` + pluginInstalled + `)`
 }

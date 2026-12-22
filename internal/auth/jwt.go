@@ -40,6 +40,9 @@ type Claims struct {
 	// APIKeyProfileID is the household profile the authenticating API key is
 	// bound to; empty for JWT sessions and account keys. Never serialized.
 	APIKeyProfileID string `json:"-"`
+	// PluginInstallationID attributes a managed API credential to its installation.
+	// It comes from the live key record and is never accepted from a JWT.
+	PluginInstallationID *int `json:"-"`
 	// FileID is the one media file a direct-download link token authorizes;
 	// zero on every other token type.
 	FileID int `json:"file_id,omitempty"`

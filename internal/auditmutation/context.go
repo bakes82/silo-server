@@ -15,6 +15,7 @@ type LogContext struct {
 	UserID               *int
 	ImpersonatorUserID   *int
 	DelegatedActorUserID *int
+	PluginInstallationID *int
 	SessionID            string
 }
 

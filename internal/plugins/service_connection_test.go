@@ -724,11 +724,12 @@ func TestServiceTestGlobalConfigUsesMergedDraftAndStopsTemporaryInstance(t *test
 	}
 	service := &Service{
 		installations: newFakeServiceInstallationStore(&Installation{
-			ID:          42,
-			PluginID:    manifest.GetPluginId(),
-			Version:     manifest.GetVersion(),
-			InstallPath: installPath,
-			Enabled:     false,
+			ID:                42,
+			RuntimeGeneration: 7,
+			PluginID:          manifest.GetPluginId(),
+			Version:           manifest.GetVersion(),
+			InstallPath:       installPath,
+			Enabled:           false,
 		}),
 		configs: &fakeServiceConfigStore{
 			configsByInstallation: map[int][]*RuntimeConfig{
@@ -769,6 +770,9 @@ func TestServiceTestGlobalConfigUsesMergedDraftAndStopsTemporaryInstance(t *test
 	startReq := host.started[0]
 	if startReq.InstallationID >= 0 {
 		t.Fatalf("temporary installation id = %d, want negative id", startReq.InstallationID)
+	}
+	if startReq.HostAPIInstallationID != 0 {
+		t.Fatal("changed draft received the installed plugin host API authority")
 	}
 	if host.stopped[0] != startReq.InstallationID {
 		t.Fatalf("stopped installation id = %d, want %d", host.stopped[0], startReq.InstallationID)
@@ -1068,5 +1072,42 @@ func TestSetGlobalConfigClearsUseAdminFormSecrets(t *testing.T) {
 	want := map[string]any{"issuer_url": "https://idp.example.invalid", "api_token": "stored-token"}
 	if len(store.puts) != 1 || !reflect.DeepEqual(store.puts[0].value, want) {
 		t.Fatalf("saved = %#v, want %#v", store.puts, want)
+	}
+}
+
+// Host API credentials follow the same saved-settings boundary as stored secrets,
+// including when a plugin declares no secret field of its own.
+func TestConnectionCheckHostAPIBindingRequiresSavedSettings(t *testing.T) {
+	for _, tc := range []struct {
+		name        string
+		submitted   map[string]any
+		clear       []string
+		wantBinding int
+	}{
+		{name: "unchanged form default", submitted: map[string]any{"url": "https://saved.example.invalid", "limit": 10}, wantBinding: 7},
+		{name: "changed destination without secret fields", submitted: map[string]any{"url": "https://draft.example.invalid"}},
+		{name: "typed secret", submitted: map[string]any{"url": "https://saved.example.invalid", "token": "typed"}},
+		{name: "cleared secret", submitted: map[string]any{"url": "https://saved.example.invalid"}, clear: []string{"token"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			manifest := connectionTestManifest(t, "silo.connection-check", "1.0.0")
+			manifest.GlobalConfigSchema[0].JsonSchema = `{"type":"object","properties":{"url":{"type":"string"},"limit":{"type":"integer","default":10}}}`
+			if tc.name != "changed destination without secret fields" {
+				manifest.GlobalConfigSchema[0].JsonSchema = `{"type":"object","properties":{"url":{"type":"string"},"limit":{"type":"integer","default":10},"token":{"type":"string","format":"password"}}}`
+			}
+			manifest.Metadata, _ = structpb.NewStruct(map[string]any{sdkmanifest.ConfigurationCheckKey: true})
+			service, _ := connectionConfigService(t, manifest, map[string]any{"url": "https://saved.example.invalid"})
+			host := &fakeServiceHost{startResult: &fakePluginClient{
+				manifest:            manifest,
+				configurationChecks: pluginhost.NewConfigurationChecksClient(&fakeConfigurationChecksClient{resp: &pluginv1.TestConfigurationResponse{Ok: true}}),
+			}}
+			service.host = host
+			if err := service.TestGlobalConfigWithClears(t.Context(), 7, "connection", tc.submitted, tc.clear); err != nil {
+				t.Fatal(err)
+			}
+			if len(host.started) != 1 || host.started[0].HostAPIInstallationID != tc.wantBinding {
+				t.Fatalf("credential binding = %v, want installation %d", host.started, tc.wantBinding)
+			}
+		})
 	}
 }

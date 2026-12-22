@@ -1965,6 +1965,10 @@ func main() {
 		}
 		repositoryStore := plugins.NewRepositoryStore(deps.DB)
 		installationStore := plugins.NewInstallationStore(deps.DB, deps.SecretCipher)
+		permissionService := plugins.NewPermissionService(installationStore, deps.SecretCipher, auth.PluginHostAPIKeys{Keys: auth.NewAPIKeyRepository(deps.DB)}, nil)
+		if err := installationStore.EnsurePermissionGrants(appCtx); err != nil {
+			log.Fatalf("initialize plugin permission grants: %v", err)
+		}
 		runtimeConfigStore := plugins.NewRuntimeConfigStore(deps.DB, deps.SecretCipher)
 		// This process is the api host: its resident plugins keep their
 		// per-instance state (overlay node keys) under the "api" scope.
@@ -2098,9 +2102,10 @@ func main() {
 					return runtimeConfigStore.PutGlobalConfig(ctx, installationID, key, value)
 				},
 			),
-			HostInfo:      hostInfo,
-			InstanceState: instanceStateStore,
-			NetworkAccess: networkAccess,
+			HostAPICredentials: permissionService,
+			HostInfo:           hostInfo,
+			InstanceState:      instanceStateStore,
+			NetworkAccess:      networkAccess,
 			Logger: hclog.New(&hclog.LoggerOptions{
 				Name:   "plugin-host",
 				Level:  hclog.Info,
@@ -2115,6 +2120,8 @@ func main() {
 			installer,
 			plugins.NewHostAdapter(pluginHost),
 		)
+		pluginService.SetPermissionService(permissionService)
+		permissionService.SetOnChange(pluginService.OnLifecycleChange)
 		// A frontend server provisions plugins but stores no settings from
 		// its environment, so it reads the document here.
 		if bc.Mode == "frontend" {

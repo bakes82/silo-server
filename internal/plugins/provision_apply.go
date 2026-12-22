@@ -68,6 +68,9 @@ func (w *ProvisionWriter) apply(ctx context.Context, offline bool) (bool, error)
 			return slices.ContainsFunc(statuses, func(status ProvisionStatus) bool { return status.State == "held" }), nil
 		}
 	}
+	if errors.Is(err, ErrPermissionsRequired) {
+		return true, w.saveFailureStatus(ctx, "pending", "A plugin update requires administrator permission approval.", nil)
+	}
 	if errors.Is(err, errProvisionAuthorityLost) || ctx.Err() != nil {
 		return true, err
 	}
@@ -280,6 +283,14 @@ func (w *ProvisionWriter) commit(ctx context.Context, staged []preparedProvision
 		return verifyProvisionAuthority(ctx, tx)
 	})
 	if err != nil {
+		if errors.Is(err, ErrPermissionsRequired) {
+			if proposalErr := w.stagePermissionProposals(ctx, staged); proposalErr != nil {
+				return nil, proposalErr
+			}
+			if w.service != nil {
+				w.service.OnLifecycleChange(ctx)
+			}
+		}
 		return nil, err
 	}
 	for _, item := range staged {
@@ -367,7 +378,7 @@ func (w *ProvisionWriter) applyItem(ctx context.Context, tx pgx.Tx, item prepare
 		status:         ProvisionStatus{PluginID: item.pluginID, Version: installation.Version, State: "applied"},
 		runtimeChanged: runtimeChange || item.pkg.ReplacesPackage() || item.installed == nil,
 	}
-	if result.runtimeChanged {
+	if result.runtimeChanged && !item.pkg.ReplacesPackage() {
 		if err := advanceProvisionRuntime(ctx, tx, installation.ID); err != nil {
 			return provisionedItem{}, err
 		}

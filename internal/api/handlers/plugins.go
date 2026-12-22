@@ -16,6 +16,7 @@ import (
 
 	pluginv1 "github.com/Silo-Server/silo-plugin-sdk/pkg/pluginproto/silo/plugin/v1"
 	sdkcapability "github.com/Silo-Server/silo-plugin-sdk/pkg/pluginsdk/capability"
+	"github.com/jackc/pgx/v5"
 
 	"github.com/Silo-Server/silo-server/internal/auth"
 	"github.com/Silo-Server/silo-server/internal/logredact"
@@ -168,6 +169,7 @@ type PluginCatalogEntryView struct {
 }
 
 type PluginInstallationView struct {
+	PermissionsPending bool                     `json:"permissions_pending,omitempty"`
 	ID                 int                      `json:"id"`
 	RepositoryID       *int                     `json:"repository_id,omitempty"`
 	PluginID           string                   `json:"plugin_id"`
@@ -682,6 +684,11 @@ func (h *PluginHandler) ListUserPluginSettings(ctx context.Context) ([]PluginUse
 		return nil, apiError(http.StatusInternalServerError, "internal_error", "Failed to list plugin settings")
 	}
 
+	permissions, err := h.installationPermissions(ctx)
+	if err != nil {
+		return nil, err
+	}
+
 	views := make([]PluginUserSettingsView, 0, len(installations))
 	for _, installation := range installations {
 		// The reserved builtin row has no manifest on disk; without this skip
@@ -706,6 +713,9 @@ func (h *PluginHandler) ListUserPluginSettings(ctx context.Context) ([]PluginUse
 		if err != nil {
 			slog.ErrorContext(ctx, "loading plugin manifest", "component", "api", "installation_id", installation.ID, "error", err)
 			return nil, apiError(http.StatusInternalServerError, "internal_error", "Failed to load plugin settings")
+		}
+		if activePluginPermissionsPending(manifest, permissions[installation.ID]) {
+			continue
 		}
 		if len(manifest.GetUserConfigSchema()) == 0 && !manifestHasUserNavigableRoute(manifest) {
 			continue
@@ -787,6 +797,13 @@ func (h *PluginHandler) loadUserConfigInstallation(
 		slog.ErrorContext(ctx, "loading plugin manifest", "component", "api", "installation_id", installationID, "error", err)
 		return nil, nil, &APIError{Status: http.StatusInternalServerError, Code: policyErrorInternal, Message: "Failed to load plugin settings", cause: err}
 	}
+	permissions, err := h.installationPermission(ctx, installationID)
+	if err != nil {
+		return nil, nil, err
+	}
+	if activePluginPermissionsPending(manifest, permissions) {
+		return nil, nil, &APIError{Status: http.StatusNotFound, Code: policyErrorNotFound, Message: "Plugin installation not found", cause: plugins.ErrInstallationNotFound}
+	}
 	if len(manifest.GetUserConfigSchema()) == 0 && !manifestHasUserNavigableRoute(manifest) {
 		return nil, nil, &APIError{Status: http.StatusNotFound, Code: policyErrorNotFound, Message: "Plugin installation does not expose user settings", cause: plugins.ErrInstallationNotFound}
 	}
@@ -821,6 +838,10 @@ func (h *PluginHandler) buildInstallationResponses(
 	if err != nil {
 		return nil, err
 	}
+	permissions, err := h.installationPermissions(ctx)
+	if err != nil {
+		return nil, err
+	}
 	response := make([]PluginInstallationView, 0, len(installations))
 	for _, installation := range installations {
 		// The reserved builtin row is not a manageable plugin: old web builds
@@ -837,6 +858,7 @@ func (h *PluginHandler) buildInstallationResponses(
 			taskBindings,
 			repositoriesByID,
 			ownership[installation.ID],
+			permissions[installation.ID],
 		)
 		if errors.Is(err, plugins.ErrInstallationChanged) {
 			// A peer replaced this release during the list. Reload this item
@@ -889,7 +911,11 @@ func (h *PluginHandler) buildInstallationResponse(
 	if err != nil {
 		return PluginInstallationView{}, err
 	}
-	return h.buildInstallationResponseWithBindings(
+	permissions, err := h.installationPermission(ctx, installation.ID)
+	if err != nil {
+		return PluginInstallationView{}, err
+	}
+	item, err := h.buildInstallationResponseWithBindings(
 		ctx,
 		installation,
 		manifest,
@@ -897,7 +923,39 @@ func (h *PluginHandler) buildInstallationResponse(
 		taskBindings,
 		repositoriesByID,
 		ownership,
+		permissions,
 	)
+	if err != nil {
+		return PluginInstallationView{}, err
+	}
+	return item, nil
+}
+
+// activePluginPermissionsPending describes the running package only. An update
+// awaiting approval must not hide navigation for the still-approved old package.
+func activePluginPermissionsPending(manifest *pluginv1.PluginManifest, permissions *plugins.PluginPermissions) bool {
+	if permissions != nil {
+		return permissions.Pending
+	}
+	return len(manifest.GetHostApiPermissions().GetRequired()) > 0
+}
+
+func (h *PluginHandler) installationPermissions(ctx context.Context) (map[int]*plugins.PluginPermissions, error) {
+	if h.service == nil || h.service.PermissionService() == nil {
+		return nil, nil
+	}
+	return h.service.PermissionService().InstallationPermissions(ctx)
+}
+
+func (h *PluginHandler) installationPermission(ctx context.Context, id int) (*plugins.PluginPermissions, error) {
+	if h.service == nil || h.service.PermissionService() == nil {
+		return nil, nil
+	}
+	permissions, err := h.service.PermissionService().Permissions(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil // The manifest still gates navigation if its grant row is missing.
+	}
+	return permissions, err
 }
 
 // installationSource reports where an installation came from and whether its
@@ -919,6 +977,7 @@ func (h *PluginHandler) buildInstallationResponseWithBindings(
 	taskBindings []*plugins.TaskBinding,
 	repositoriesByID map[int]*plugins.Repository,
 	ownership plugins.ProvisionOwnership,
+	permissions *plugins.PluginPermissions,
 ) (PluginInstallationView, error) {
 	var unreadableArchive string
 	if manifest == nil {
@@ -1000,7 +1059,17 @@ func (h *PluginHandler) buildInstallationResponseWithBindings(
 		}
 	}
 
+	pending := activePluginPermissionsPending(manifest, permissions)
+	if pending {
+		for i := range routes {
+			routes[i].Navigable = false
+		}
+	}
+	if permissions != nil && permissions.PendingUpdate != nil && !permissions.PendingUpdate.Approved {
+		pending = true
+	}
 	return PluginInstallationView{
+		PermissionsPending: pending,
 		ID:                 installation.ID,
 		RepositoryID:       installation.RepositoryID,
 		PluginID:           installation.PluginID,

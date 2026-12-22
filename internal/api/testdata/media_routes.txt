@@ -417,9 +417,13 @@ GET /api/v2/admin/plugins/installations/{id}/group-mapping	non-media
 PUT /api/v2/admin/plugins/installations/{id}/group-mapping	non-media
 GET /api/v2/admin/plugins/installations/{id}/group-mapping/accounts	non-media
 POST /api/v2/admin/plugins/installations/{id}/group-mapping/adopt	non-media
+GET /api/v2/admin/plugins/installations/{id}/permissions	non-media
+DELETE /api/v2/admin/plugins/installations/{id}/permissions/approval	non-media
+PUT /api/v2/admin/plugins/installations/{id}/permissions/approval	non-media
 POST /api/v2/admin/plugins/installations/{id}/restart	non-media
 PUT /api/v2/admin/plugins/installations/{id}/task-bindings/{capability_id}	non-media
 POST /api/v2/admin/plugins/installations/{id}/update	non-media
+GET /api/v2/admin/plugins/permissions/capabilities	non-media
 GET /api/v2/admin/plugins/provisioning-status	non-media
 GET /api/v2/admin/plugins/repositories	non-media
 POST /api/v2/admin/plugins/repositories	non-media
@@ -1681,9 +1685,13 @@ GET /api/v2/admin/plugins/installations/{id}/group-mapping	non-media
 PUT /api/v2/admin/plugins/installations/{id}/group-mapping	non-media
 GET /api/v2/admin/plugins/installations/{id}/group-mapping/accounts	non-media
 POST /api/v2/admin/plugins/installations/{id}/group-mapping/adopt	non-media
+GET /api/v2/admin/plugins/installations/{id}/permissions	non-media
+DELETE /api/v2/admin/plugins/installations/{id}/permissions/approval	non-media
+PUT /api/v2/admin/plugins/installations/{id}/permissions/approval	non-media
 POST /api/v2/admin/plugins/installations/{id}/restart	non-media
 PUT /api/v2/admin/plugins/installations/{id}/task-bindings/{capability_id}	non-media
 POST /api/v2/admin/plugins/installations/{id}/update	non-media
+GET /api/v2/admin/plugins/permissions/capabilities	non-media
 GET /api/v2/admin/plugins/provisioning-status	non-media
 GET /api/v2/admin/plugins/repositories	non-media
 POST /api/v2/admin/plugins/repositories	non-media
