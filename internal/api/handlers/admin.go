@@ -282,6 +282,7 @@ type AdminUserView struct {
 	MaxPlaybackQuality         *string             `json:"max_playback_quality"`
 	MaxStreams                 *int                `json:"max_streams"`
 	MaxTranscodes              *int                `json:"max_transcodes"`
+	StreamPriority             *int                `json:"-"`
 	MaxRemoteStreamBitrateKbps *int                `json:"-"`
 	MaxLocalStreamBitrateKbps  *int                `json:"-"`
 	TranscodeAllowed           *bool               `json:"transcode_allowed"`
@@ -315,6 +316,7 @@ type EffectivePolicyView struct {
 	MaxPlaybackQuality         string   `json:"max_playback_quality"`
 	MaxStreams                 int      `json:"max_streams"`
 	MaxTranscodes              int      `json:"max_transcodes"`
+	StreamPriority             int      `json:"-"`
 	MaxRemoteStreamBitrateKbps int      `json:"-"`
 	MaxLocalStreamBitrateKbps  int      `json:"-"`
 	MaxProfiles                int      `json:"-"`
@@ -352,6 +354,7 @@ func toAdminUserResponse(u *models.User, group *access.GroupPolicy) AdminUserVie
 		MaxPlaybackQuality:         normalizedQualityPtr(u.MaxPlaybackQuality),
 		MaxStreams:                 clonePtr(u.MaxStreams),
 		MaxTranscodes:              clonePtr(u.MaxTranscodes),
+		StreamPriority:             clonePtr(u.StreamPriority),
 		MaxRemoteStreamBitrateKbps: clonePtr(u.MaxRemoteStreamBitrateKbps),
 		MaxLocalStreamBitrateKbps:  clonePtr(u.MaxLocalStreamBitrateKbps),
 		TranscodeAllowed:           clonePtr(u.TranscodeAllowed),
@@ -371,6 +374,7 @@ func toAdminUserResponse(u *models.User, group *access.GroupPolicy) AdminUserVie
 			MaxPlaybackQuality:         effective.MaxPlaybackQuality,
 			MaxStreams:                 effective.MaxStreams,
 			MaxTranscodes:              effective.MaxTranscodes,
+			StreamPriority:             effective.StreamPriority,
 			MaxRemoteStreamBitrateKbps: effective.MaxRemoteStreamBitrateKbps,
 			MaxLocalStreamBitrateKbps:  effective.MaxLocalStreamBitrateKbps,
 			MaxProfiles:                effective.MaxProfiles,
@@ -470,6 +474,14 @@ func (h *AdminHandler) groupPolicies(ctx context.Context) (map[int64]access.Grou
 	}
 	for _, group := range groups {
 		policies[group.ID] = group.Policy()
+	}
+	for _, group := range groups {
+		if group.ParentGroupID == nil {
+			continue
+		}
+		if parent, ok := policies[*group.ParentGroupID]; ok {
+			policies[group.ID] = access.ClampChildGroupPolicy(policies[group.ID], parent)
+		}
 	}
 	return policies, nil
 }

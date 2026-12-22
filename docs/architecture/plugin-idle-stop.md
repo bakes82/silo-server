@@ -32,7 +32,11 @@ reads (`Host.Running`, which backs the admin `runtime.state`) are not use.
 
 - Resident plugins (`network_access_provider.v1`). The supervisor owns them and
   their RPCs do not start a process. `Service.start` asks for an idle stop only
-  when the manifest is not resident; the host never decides this by itself.
+  when the manifest is not resident and does not declare `stay_running`; the
+  host never decides this by itself.
+- Plugins whose manifest declares `"stay_running": true`. They still start
+  lazily on first use, but once running they are never stopped for being idle
+  (for example, plugins running background watchdogs).
 - Config test runs (negative installation IDs), which their caller stops.
 - A process that opened a `silo.plugin.v1` stream. Every capability RPC is
   unary. A streaming one has to count as in flight until it closes

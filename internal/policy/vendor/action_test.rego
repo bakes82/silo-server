@@ -234,6 +234,37 @@ test_playback_admission_enforces_user_limit_before_group_limit if {
 	got.reason_code == "max_streams_exceeded"
 }
 
+test_playback_admission_rejects_parent_group_max_streams_exceeded if {
+	got := decision with input as object.union(base_input, {
+		"action": "playback_admission",
+		"requested_action": "direct_play",
+		"current_active_streams": 0,
+		"group_max_streams": 5,
+		"current_group_active_streams": 1,
+		"parent_group_max_streams": 10,
+		"current_parent_group_active_streams": 10,
+	})
+	not got.allowed
+	got.reason == "parent access group max streams exceeded"
+	got.reason_code == "parent_group_max_streams_exceeded"
+}
+
+test_playback_admission_rejects_parent_group_max_transcodes_exceeded if {
+	got := decision with input as object.union(base_input, {
+		"action": "playback_admission",
+		"requested_action": "transcode",
+		"current_active_streams": 0,
+		"current_active_transcodes": 0,
+		"group_max_transcodes": 3,
+		"current_group_active_transcodes": 1,
+		"parent_group_max_transcodes": 3,
+		"current_parent_group_active_transcodes": 3,
+	})
+	not got.allowed
+	got.reason == "parent access group max transcodes exceeded"
+	got.reason_code == "parent_group_max_transcodes_exceeded"
+}
+
 test_playback_admission_rejects_disabled_transcoding if {
 	got := decision with input as object.union(base_input, {
 		"action": "playback_admission",

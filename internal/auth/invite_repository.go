@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"math/big"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -33,12 +34,34 @@ func NewInviteCodeRepository(pool *pgxpool.Pool) *InviteCodeRepository {
 	return &InviteCodeRepository{pool: pool}
 }
 
-const inviteCodeColumns = `id, code, label, max_uses, use_count, created_by, enabled, created_at, updated_at`
+const (
+	inviteCodeColumns      = `id, code, label, note, access_group_id, max_uses, use_count, created_by, enabled, created_at, updated_at`
+	maxInviteCodeNoteRunes = 512
+)
+
+func validateInviteCodeNote(note string) error {
+	if utf8.RuneCountInString(note) > maxInviteCodeNoteRunes {
+		return ErrInviteCodeInvalid
+	}
+	return nil
+}
+
+func validateInviteCodeGroupID(groupID *int64) error {
+	if groupID != nil && *groupID <= 0 {
+		return ErrInviteCodeInvalid
+	}
+	return nil
+}
+
+func isInviteCodeAccessGroupFKViolation(err error) bool {
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && pgErr.Code == "23503" && pgErr.ConstraintName == "invite_codes_access_group_id_fkey"
+}
 
 func scanInviteCode(row pgx.Row) (*models.InviteCode, error) {
 	var ic models.InviteCode
 	err := row.Scan(
-		&ic.ID, &ic.Code, &ic.Label, &ic.MaxUses, &ic.UseCount,
+		&ic.ID, &ic.Code, &ic.Label, &ic.Note, &ic.AccessGroupID, &ic.MaxUses, &ic.UseCount,
 		&ic.CreatedBy, &ic.Enabled, &ic.CreatedAt, &ic.UpdatedAt,
 	)
 	if err != nil {
@@ -52,6 +75,12 @@ func scanInviteCode(row pgx.Row) (*models.InviteCode, error) {
 
 // Create inserts a new invite code. If input.Code is empty, a random 8-char code is generated.
 func (r *InviteCodeRepository) Create(ctx context.Context, input models.CreateInviteCodeInput) (*models.InviteCode, error) {
+	if err := validateInviteCodeNote(input.Note); err != nil {
+		return nil, err
+	}
+	if err := validateInviteCodeGroupID(input.AccessGroupID); err != nil {
+		return nil, err
+	}
 	code := input.Code
 	if code == "" {
 		var err error
@@ -61,12 +90,16 @@ func (r *InviteCodeRepository) Create(ctx context.Context, input models.CreateIn
 		}
 	}
 
-	query := `INSERT INTO invite_codes (code, label, max_uses, created_by)
-		VALUES ($1, $2, $3, $4)
+	query := `INSERT INTO invite_codes (code, label, note, access_group_id, max_uses, created_by)
+		VALUES ($1, $2, $3, $4, $5, $6)
 		RETURNING ` + inviteCodeColumns
 
-	row := r.pool.QueryRow(ctx, query, code, input.Label, input.MaxUses, input.CreatedBy)
-	return scanInviteCode(row)
+	row := r.pool.QueryRow(ctx, query, code, input.Label, input.Note, input.AccessGroupID, input.MaxUses, input.CreatedBy)
+	ic, err := scanInviteCode(row)
+	if isInviteCodeAccessGroupFKViolation(err) {
+		return nil, ErrInviteCodeInvalid
+	}
+	return ic, err
 }
 
 // GetByCode retrieves an invite code by its code string.
@@ -94,7 +127,7 @@ func (r *InviteCodeRepository) List(ctx context.Context) ([]*models.InviteCode, 
 	for rows.Next() {
 		var ic models.InviteCode
 		if err := rows.Scan(
-			&ic.ID, &ic.Code, &ic.Label, &ic.MaxUses, &ic.UseCount,
+			&ic.ID, &ic.Code, &ic.Label, &ic.Note, &ic.AccessGroupID, &ic.MaxUses, &ic.UseCount,
 			&ic.CreatedBy, &ic.Enabled, &ic.CreatedAt, &ic.UpdatedAt,
 		); err != nil {
 			return nil, fmt.Errorf("scanning invite code row: %w", err)
@@ -116,6 +149,24 @@ func (r *InviteCodeRepository) Update(ctx context.Context, id int, input models.
 	if input.Label != nil {
 		setClauses = append(setClauses, fmt.Sprintf("label = $%d", argIndex))
 		args = append(args, *input.Label)
+		argIndex++
+	}
+	if input.Note != nil {
+		if err := validateInviteCodeNote(*input.Note); err != nil {
+			return err
+		}
+		setClauses = append(setClauses, fmt.Sprintf("note = $%d", argIndex))
+		args = append(args, *input.Note)
+		argIndex++
+	}
+	if input.ClearAccessGroup {
+		setClauses = append(setClauses, "access_group_id = NULL")
+	} else if input.AccessGroupID != nil {
+		if err := validateInviteCodeGroupID(input.AccessGroupID); err != nil {
+			return err
+		}
+		setClauses = append(setClauses, fmt.Sprintf("access_group_id = $%d", argIndex))
+		args = append(args, *input.AccessGroupID)
 		argIndex++
 	}
 	if input.MaxUses != nil {
@@ -142,6 +193,9 @@ func (r *InviteCodeRepository) Update(ctx context.Context, id int, input models.
 
 	tag, err := r.pool.Exec(ctx, query, args...)
 	if err != nil {
+		if isInviteCodeAccessGroupFKViolation(err) {
+			return ErrInviteCodeInvalid
+		}
 		return fmt.Errorf("updating invite code: %w", err)
 	}
 	if tag.RowsAffected() == 0 {
@@ -182,36 +236,38 @@ func (r *InviteCodeRepository) Delete(ctx context.Context, id int) error {
 // ErrInviteCodeExhausted if use_count >= max_uses, or
 // ErrInviteCodeDisabled if the code is disabled.
 func (r *InviteCodeRepository) RedeemCode(ctx context.Context, code string) error {
-	return redeemCode(ctx, r.pool, code)
+	_, err := redeemCode(ctx, r.pool, code)
+	return err
 }
 
 func redeemCode(ctx context.Context, db interface {
 	Exec(context.Context, string, ...any) (pgconn.CommandTag, error)
 	QueryRow(context.Context, string, ...any) pgx.Row
-}, code string) error {
+}, code string) (*models.InviteCode, error) {
 	query := `UPDATE invite_codes
 		SET use_count = use_count + 1, updated_at = NOW()
-		WHERE code = $1 AND enabled = true AND use_count < max_uses`
+		WHERE code = $1 AND enabled = true AND use_count < max_uses
+		RETURNING ` + inviteCodeColumns
 
-	tag, err := db.Exec(ctx, query, code)
-	if err != nil {
-		return fmt.Errorf("redeeming invite code: %w", err)
+	ic, err := scanInviteCode(db.QueryRow(ctx, query, code))
+	if err == nil {
+		return ic, nil
 	}
-	if tag.RowsAffected() == 0 {
-		// Determine why: code doesn't exist, disabled, or exhausted.
-		ic, err := scanInviteCode(db.QueryRow(ctx, `SELECT `+inviteCodeColumns+` FROM invite_codes WHERE code = $1`, code))
-		if err != nil {
-			return ErrInviteCodeNotFound
-		}
-		if !ic.Enabled {
-			return ErrInviteCodeDisabled
-		}
-		if ic.UseCount >= ic.MaxUses {
-			return ErrInviteCodeExhausted
-		}
-		return ErrInviteCodeNotFound
+	if !errors.Is(err, ErrInviteCodeNotFound) {
+		return nil, fmt.Errorf("redeeming invite code: %w", err)
 	}
-	return nil
+	// Determine why: code doesn't exist, disabled, or exhausted.
+	existing, lookupErr := scanInviteCode(db.QueryRow(ctx, `SELECT `+inviteCodeColumns+` FROM invite_codes WHERE code = $1`, code))
+	if lookupErr != nil {
+		return nil, ErrInviteCodeNotFound
+	}
+	if !existing.Enabled {
+		return nil, ErrInviteCodeDisabled
+	}
+	if existing.UseCount >= existing.MaxUses {
+		return nil, ErrInviteCodeExhausted
+	}
+	return nil, ErrInviteCodeNotFound
 }
 
 // generateCode generates a cryptographically random alphanumeric string of the given length.

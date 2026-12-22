@@ -27,6 +27,7 @@ type User struct {
 	AccessPolicyRevision       int64
 	MaxStreams                 *int  // nil = inherit; 0 = explicit unlimited
 	MaxTranscodes              *int  // nil = inherit; 0 = explicit unlimited
+	StreamPriority             *int  // nil = inherit from access group; higher wins preemption
 	MaxRemoteStreamBitrateKbps *int  // nil = inherit; 0 = explicit unlimited
 	MaxLocalStreamBitrateKbps  *int  // nil = inherit; 0 = explicit unlimited
 	TranscodeAllowed           *bool // nil = inherit
@@ -86,6 +87,7 @@ type CreateUserInput struct {
 	MaxPlaybackQuality         *string
 	MaxStreams                 *int
 	MaxTranscodes              *int
+	StreamPriority             *int
 	MaxRemoteStreamBitrateKbps *int
 	MaxLocalStreamBitrateKbps  *int
 	TranscodeAllowed           *bool
@@ -135,6 +137,7 @@ type UpdateUserInput struct {
 	MaxPlaybackQuality         Optional[string]
 	MaxStreams                 Optional[int]
 	MaxTranscodes              Optional[int]
+	StreamPriority             Optional[int]
 	MaxRemoteStreamBitrateKbps Optional[int]
 	MaxLocalStreamBitrateKbps  Optional[int]
 	TranscodeAllowed           Optional[bool]

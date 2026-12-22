@@ -18,6 +18,7 @@ type EffectivePolicy struct {
 	MaxPlaybackQuality         string       `json:"max_playback_quality" doc:"Playback ceiling; empty means none" example:"1080p"`
 	MaxStreams                 int          `json:"max_streams" doc:"Concurrent stream limit; 0 means unlimited" example:"2"`
 	MaxTranscodes              int          `json:"max_transcodes" doc:"Concurrent transcode limit; 0 means unlimited" example:"0"`
+	StreamPriority             int          `json:"stream_priority" required:"false" minimum:"0" doc:"Effective stream priority for shared-pool preemption; higher values win" example:"0"`
 	MaxRemoteStreamBitrateKbps int          `json:"max_remote_stream_bitrate_kbps" minimum:"0" doc:"Remote per-stream bitrate limit in kbps; 0 means unlimited" example:"0"`
 	MaxLocalStreamBitrateKbps  int          `json:"max_local_stream_bitrate_kbps" minimum:"0" doc:"Local per-stream bitrate limit in kbps; 0 means unlimited" example:"0"`
 	MaxProfiles                int          `json:"max_profiles" minimum:"1" doc:"Household profile limit" example:"5"`
@@ -42,6 +43,7 @@ type AdminUser struct {
 	MaxPlaybackQuality         *string         `json:"max_playback_quality" nullable:"true" doc:"Playback ceiling override; null inherits, empty string means no ceiling" example:"1080p"`
 	MaxStreams                 *int            `json:"max_streams" nullable:"true" doc:"Stream limit override; null inherits, 0 means unlimited" example:"2"`
 	MaxTranscodes              *int            `json:"max_transcodes" nullable:"true" doc:"Transcode limit override; null inherits, 0 means unlimited" example:"0"`
+	StreamPriority             *int            `json:"stream_priority" required:"false" nullable:"true" minimum:"0" doc:"Stream priority override; null inherits from the access group" example:"100"`
 	MaxRemoteStreamBitrateKbps *int            `json:"max_remote_stream_bitrate_kbps" nullable:"true" minimum:"0" doc:"Remote per-stream bitrate override in kbps; null inherits, 0 means unlimited" example:"0"`
 	MaxLocalStreamBitrateKbps  *int            `json:"max_local_stream_bitrate_kbps" nullable:"true" minimum:"0" doc:"Local per-stream bitrate override in kbps; null inherits, 0 means unlimited" example:"0"`
 	TranscodeAllowed           *bool           `json:"transcode_allowed" nullable:"true" doc:"Override; null inherits" example:"true"`
@@ -165,6 +167,7 @@ func adminUserFromView(v handlers.AdminUserView) AdminUser {
 		MaxPlaybackQuality:         v.MaxPlaybackQuality,
 		MaxStreams:                 v.MaxStreams,
 		MaxTranscodes:              v.MaxTranscodes,
+		StreamPriority:             v.StreamPriority,
 		MaxRemoteStreamBitrateKbps: v.MaxRemoteStreamBitrateKbps,
 		MaxLocalStreamBitrateKbps:  v.MaxLocalStreamBitrateKbps,
 		TranscodeAllowed:           v.TranscodeAllowed,
@@ -183,6 +186,7 @@ func adminUserFromView(v handlers.AdminUserView) AdminUser {
 			MaxPlaybackQuality:         v.EffectivePolicy.MaxPlaybackQuality,
 			MaxStreams:                 v.EffectivePolicy.MaxStreams,
 			MaxTranscodes:              v.EffectivePolicy.MaxTranscodes,
+			StreamPriority:             v.EffectivePolicy.StreamPriority,
 			MaxRemoteStreamBitrateKbps: v.EffectivePolicy.MaxRemoteStreamBitrateKbps,
 			MaxLocalStreamBitrateKbps:  v.EffectivePolicy.MaxLocalStreamBitrateKbps,
 			MaxProfiles:                v.EffectivePolicy.MaxProfiles,

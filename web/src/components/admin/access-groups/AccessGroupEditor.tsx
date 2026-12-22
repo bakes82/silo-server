@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { getAccessGroup, type AccessGroupEditor as GroupEditor } from "@/api/v2/accessGroups";
 import { isRequestEditorConflict } from "@/api/v2/adminRequests";
 import { V2ProblemError } from "@/api/v2/request";
-import type { AccessGroupInput } from "@/api/types";
+import type { AccessGroupInput, GroupEvictionPolicy } from "@/api/types";
 import { DownloadsServerNotice } from "@/components/admin/DownloadsServerNotice";
 import { EditorConflict } from "@/components/admin/EditorConflict";
 import { RequestLimitFields } from "@/components/admin/RequestLimitFields";
@@ -37,7 +37,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Textarea } from "@/components/ui/textarea";
 import {
   useAccessGroups,
   useDeleteAccessGroup,
@@ -73,8 +72,9 @@ import {
   type PlaybackQualityPreset,
 } from "@/lib/playback-quality";
 
-import { sameGroupBody, singleLine, storedGroupBody } from "./accessGroupDraft";
+import { sameGroupBody, storedGroupBody } from "./accessGroupDraft";
 import { StreamBitrateLimitField, ToggleRow } from "./AccessGroupFields";
+import { AccessGroupIdentitySection } from "./AccessGroupIdentitySection";
 import { AccessGroupMembers } from "./AccessGroupMembers";
 import { AccessGroupPermissionsSection } from "./AccessGroupPermissionsSection";
 import { AccessGroupSaveBar } from "./AccessGroupSaveBar";
@@ -159,6 +159,7 @@ export function AccessGroupEditor({
   // resets each of these to the stored group: keep the two lists in step.
   const [name, setName] = useState(group.name);
   const [description, setDescription] = useState(group.description);
+  const [parentGroupId, setParentGroupId] = useState<number | null>(group.parent_group_id);
   const [libraryIds, setLibraryIds] = useState<number[] | null>(group.library_ids);
   const [qualityPreset, setQualityPreset] = useState<PlaybackQualityPreset>(
     playbackQualityPresetFromValue(group.max_playback_quality),
@@ -171,7 +172,18 @@ export function AccessGroupEditor({
   const [maxTranscodes, setMaxTranscodes] = useState(group.max_transcodes);
   const [groupMaxStreams, setGroupMaxStreams] = useState(group.group_max_streams);
   const [groupMaxTranscodes, setGroupMaxTranscodes] = useState(group.group_max_transcodes);
+  const [streamPriority, setStreamPriority] = useState(group.stream_priority);
+  const [groupEvictionPolicy, setGroupEvictionPolicy] = useState<GroupEvictionPolicy>(
+    group.group_eviction_policy,
+  );
+  const [groupEvictPausedFirst, setGroupEvictPausedFirst] = useState(
+    group.group_evict_paused_first,
+  );
   const [simulatorOpen, setSimulatorOpen] = useState(false);
+  const selectedParent =
+    parentGroupId === null
+      ? undefined
+      : (allGroups.data ?? []).find((candidate) => candidate.id === parentGroupId);
   const streamsExceedGroup = groupMaxStreams > 0 && maxStreams > groupMaxStreams;
   const transcodesExceedGroup = groupMaxTranscodes > 0 && maxTranscodes > groupMaxTranscodes;
   const streamPoolsValid = !streamsExceedGroup && !transcodesExceedGroup;
@@ -230,6 +242,7 @@ export function AccessGroupEditor({
       : {
           name: name.trim(),
           description: description.trim(),
+          parent_group_id: parentGroupId,
           library_ids: libraryIds,
           max_playback_quality: playbackQualityValueFromPreset(qualityPreset),
           download_allowed: downloadAllowed,
@@ -242,6 +255,9 @@ export function AccessGroupEditor({
           max_transcodes: maxTranscodes,
           group_max_streams: groupMaxStreams,
           group_max_transcodes: groupMaxTranscodes,
+          stream_priority: streamPriority,
+          group_eviction_policy: groupEvictionPolicy,
+          group_evict_paused_first: groupEvictPausedFirst,
           max_remote_stream_bitrate_kbps: maxRemoteStreamBitrateKbps,
           max_local_stream_bitrate_kbps: maxLocalStreamBitrateKbps,
           max_profiles: maxProfiles,
@@ -305,6 +321,7 @@ export function AccessGroupEditor({
     if (busy.current) return;
     setName(group.name);
     setDescription(group.description);
+    setParentGroupId(group.parent_group_id);
     setLibraryIds(group.library_ids);
     setQualityPreset(playbackQualityPresetFromValue(group.max_playback_quality));
     setDownloadAllowed(group.download_allowed);
@@ -315,6 +332,9 @@ export function AccessGroupEditor({
     setMaxTranscodes(group.max_transcodes);
     setGroupMaxStreams(group.group_max_streams);
     setGroupMaxTranscodes(group.group_max_transcodes);
+    setStreamPriority(group.stream_priority);
+    setGroupEvictionPolicy(group.group_eviction_policy);
+    setGroupEvictPausedFirst(group.group_evict_paused_first);
     setMaxRemoteStreamBitrateKbps(group.max_remote_stream_bitrate_kbps);
     setMaxLocalStreamBitrateKbps(group.max_local_stream_bitrate_kbps);
     setMaxProfilesText(String(group.max_profiles));
@@ -441,58 +461,20 @@ export function AccessGroupEditor({
       </div>
       <div className="space-y-5">
         {!barVisible && saveMessages}
-        <div className="surface-panel space-y-4 rounded-2xl border-0 p-5">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-2">
-              <Label htmlFor="group-name">{t("web.admin.access.groups.field.name")}</Label>
-              <Input
-                id="group-name"
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="group-description">
-                {t("web.admin.access.groups.field.description")}
-              </Label>
-              {isDesktop ? (
-                <Input
-                  id="group-description"
-                  value={description}
-                  onChange={(event) => setDescription(event.target.value)}
-                  placeholder={t("web.admin.access.groups.field.descriptionPlaceholder")}
-                />
-              ) : (
-                // Wraps a long description on a phone. It stays one line of
-                // text, as the desktop input keeps it: Enter adds nothing and
-                // pasted line breaks become spaces.
-                <Textarea
-                  id="group-description"
-                  rows={2}
-                  value={description}
-                  onChange={(event) => setDescription(singleLine(event.target.value))}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter") event.preventDefault();
-                  }}
-                  enterKeyHint="done"
-                  placeholder={t("web.admin.access.groups.field.descriptionPlaceholder")}
-                  className="field-sizing-content max-h-40 min-h-16 resize-none"
-                />
-              )}
-            </div>
-          </div>
-          <ToggleRow
-            label={t("web.admin.access.groups.default.label")}
-            description={
-              group.is_default
-                ? t("web.admin.access.groups.default.descriptionLocked")
-                : t("web.admin.access.groups.default.description")
-            }
-            checked={isDefault}
-            onCheckedChange={setIsDefault}
-            disabled={group.is_default}
-          />
-        </div>
+        <AccessGroupIdentitySection
+          groupId={group.id}
+          storedIsDefault={group.is_default}
+          isDesktop={isDesktop}
+          name={name}
+          description={description}
+          isDefault={isDefault}
+          parentGroupId={parentGroupId}
+          allGroups={allGroups.data ?? []}
+          onNameChange={setName}
+          onDescriptionChange={setDescription}
+          onIsDefaultChange={setIsDefault}
+          onParentGroupIdChange={setParentGroupId}
+        />
 
         <section className="surface-panel space-y-4 rounded-2xl border-0 p-5">
           <h2 className="text-sm font-semibold">{t("web.admin.access.groups.playback.heading")}</h2>
@@ -650,6 +632,9 @@ export function AccessGroupEditor({
           maxTranscodes={maxTranscodes}
           groupMaxStreams={groupMaxStreams}
           groupMaxTranscodes={groupMaxTranscodes}
+          streamPriority={streamPriority}
+          groupEvictionPolicy={groupEvictionPolicy}
+          groupEvictPausedFirst={groupEvictPausedFirst}
           videoTranscodeAllowed={videoTranscodeAllowed}
           audioTranscodeAllowed={audioTranscodeAllowed}
           streamsExceedGroup={streamsExceedGroup}
@@ -658,6 +643,9 @@ export function AccessGroupEditor({
           onMaxTranscodesChange={setMaxTranscodes}
           onGroupMaxStreamsChange={setGroupMaxStreams}
           onGroupMaxTranscodesChange={setGroupMaxTranscodes}
+          onStreamPriorityChange={setStreamPriority}
+          onGroupEvictionPolicyChange={setGroupEvictionPolicy}
+          onGroupEvictPausedFirstChange={setGroupEvictPausedFirst}
           onVideoTranscodeAllowedChange={setVideoTranscodeAllowed}
           onAudioTranscodeAllowedChange={setAudioTranscodeAllowed}
           onOpenSimulator={() => setSimulatorOpen(true)}
@@ -742,12 +730,19 @@ export function AccessGroupEditor({
         )}
 
         <StreamPoolSimulatorDialog
+          key={simulatorOpen ? "open" : "closed"}
           open={simulatorOpen}
           onOpenChange={setSimulatorOpen}
           maxStreams={maxStreams}
           maxTranscodes={maxTranscodes}
           groupMaxStreams={groupMaxStreams}
           groupMaxTranscodes={groupMaxTranscodes}
+          streamPriority={streamPriority}
+          groupEvictionPolicy={groupEvictionPolicy}
+          groupEvictPausedFirst={groupEvictPausedFirst}
+          parentGroupName={selectedParent?.name}
+          parentGroupMaxStreams={selectedParent?.group_max_streams ?? 0}
+          parentGroupMaxTranscodes={selectedParent?.group_max_transcodes ?? 0}
           transcodeAllowed={videoTranscodeAllowed}
         />
 

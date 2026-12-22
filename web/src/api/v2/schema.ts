@@ -16885,6 +16885,18 @@ export interface components {
       description: string;
       download_allowed: boolean;
       download_transcode_allowed: boolean;
+      /** @description When priority eviction is enabled, prefer evicting paused lower-priority streams before actively playing ones */
+      group_evict_paused_first?: boolean;
+      /**
+       * @description Tie-breaker policy for evicting a lower-priority stream when this group's shared pool is full; none disables priority eviction
+       * @enum {string}
+       */
+      group_eviction_policy?:
+        | "none"
+        | "longest_remaining"
+        | "shortest_remaining"
+        | "newest_started"
+        | "oldest_started";
       /**
        * Format: int64
        * @description Shared concurrent stream cap across all members in this group; 0 or absent means unlimited
@@ -16923,7 +16935,17 @@ export interface components {
       /** Format: int64 */
       max_transcodes: number;
       name: string;
+      /**
+       * @description Optional parent access group ID for one-level nested sub-groups; null for top-level groups
+       * @example 1
+       */
+      parent_group_id?: string | null;
       requests_allowed: boolean;
+      /**
+       * Format: int64
+       * @description Default stream priority for members of this group when competing for a full shared pool; higher values win
+       */
+      stream_priority?: number;
       transcode_allowed: boolean;
       /**
        * Format: date-time
@@ -16937,6 +16959,18 @@ export interface components {
       description?: string;
       download_allowed?: boolean;
       download_transcode_allowed?: boolean;
+      /** @description When priority eviction is enabled, prefer evicting paused lower-priority streams first */
+      group_evict_paused_first?: boolean;
+      /**
+       * @description Tie-breaker policy for evicting a lower-priority stream when this group's shared pool is full
+       * @enum {string}
+       */
+      group_eviction_policy?:
+        | "none"
+        | "longest_remaining"
+        | "shortest_remaining"
+        | "newest_started"
+        | "oldest_started";
       /**
        * Format: int64
        * @description Shared concurrent stream cap across all members in this group; 0 means unlimited
@@ -16964,7 +16998,17 @@ export interface components {
       /** Format: int64 */
       max_transcodes?: number;
       name?: string;
+      /**
+       * @description Optional parent access group ID (max depth 1); null makes this a top-level group
+       * @example 1
+       */
+      parent_group_id?: string | null;
       requests_allowed?: boolean;
+      /**
+       * Format: int64
+       * @description Default stream priority for members in this group; higher values win when evicting from a full shared pool
+       */
+      stream_priority?: number;
       transcode_allowed?: boolean;
     };
     AdminAccessGroupListItem: {
@@ -16978,6 +17022,18 @@ export interface components {
       description: string;
       download_allowed: boolean;
       download_transcode_allowed: boolean;
+      /** @description When priority eviction is enabled, prefer evicting paused lower-priority streams before actively playing ones */
+      group_evict_paused_first?: boolean;
+      /**
+       * @description Tie-breaker policy for evicting a lower-priority stream when this group's shared pool is full; none disables priority eviction
+       * @enum {string}
+       */
+      group_eviction_policy?:
+        | "none"
+        | "longest_remaining"
+        | "shortest_remaining"
+        | "newest_started"
+        | "oldest_started";
       /**
        * Format: int64
        * @description Shared concurrent stream cap across all members in this group; 0 or absent means unlimited
@@ -17018,7 +17074,17 @@ export interface components {
       /** Format: int64 */
       member_count: number;
       name: string;
+      /**
+       * @description Optional parent access group ID for one-level nested sub-groups; null for top-level groups
+       * @example 1
+       */
+      parent_group_id?: string | null;
       requests_allowed: boolean;
+      /**
+       * Format: int64
+       * @description Default stream priority for members of this group when competing for a full shared pool; higher values win
+       */
+      stream_priority?: number;
       transcode_allowed: boolean;
       /**
        * Format: date-time
@@ -17142,6 +17208,11 @@ export interface components {
       require_password_change?: boolean;
       /** @enum {string} */
       role: "admin" | "user";
+      /**
+       * Format: int64
+       * @description Stream priority override for shared-pool preemption; null inherits the access group's default priority
+       */
+      stream_priority?: number | null;
       transcode_allowed?: boolean | null;
       username: string;
     };
@@ -17272,6 +17343,11 @@ export interface components {
       require_password_change?: boolean;
       /** @enum {string} */
       role?: "admin" | "user";
+      /**
+       * Format: int64
+       * @description Stream priority override for shared-pool preemption; null inherits the access group's default priority
+       */
+      stream_priority?: number | null;
       transcode_allowed?: boolean | null;
       username?: string;
     };
@@ -18568,6 +18644,9 @@ export interface components {
         | "max_transcodes"
         | "group_max_streams"
         | "group_max_transcodes"
+        | "parent_group_max_streams"
+        | "parent_group_max_transcodes"
+        | "stream_priority"
         | "max_remote_stream_bitrate_kbps"
         | "max_local_stream_bitrate_kbps"
         | "max_profiles"
@@ -29673,6 +29752,12 @@ export interface components {
        */
       role: "admin" | "user";
       /**
+       * Format: int64
+       * @description Stream priority override; null inherits from the access group
+       * @example 100
+       */
+      stream_priority?: number | null;
+      /**
        * @description Override; null inherits
        * @example true
        */
@@ -34780,6 +34865,12 @@ export interface components {
       permissions: string[];
       /** @example false */
       requests_allowed: boolean;
+      /**
+       * Format: int64
+       * @description Effective stream priority for shared-pool preemption; higher values win
+       * @example 0
+       */
+      stream_priority?: number;
       /** @example true */
       transcode_allowed: boolean;
     };
@@ -40830,6 +40921,12 @@ export interface components {
       max_transcodes: number;
       /** @example true */
       requests_allowed: boolean;
+      /**
+       * Format: int64
+       * @description Default stream priority for shared-pool preemption
+       * @example 0
+       */
+      stream_priority?: number;
       /** @example true */
       transcode_allowed: boolean;
     };

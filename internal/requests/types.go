@@ -519,6 +519,35 @@ type MediaDetail struct {
 	Seasons []RequestSeason `json:"-"`
 }
 
+// AdminMediaDetail is the TMDB metadata payload returned to administrators
+// inspecting a title in the request queue, without viewer-specific profile,
+// library, watchlist, or request state.
+type AdminMediaDetail struct {
+	MediaType           MediaType         `json:"media_type"`
+	TMDBID              int               `json:"tmdb_id"`
+	Title               string            `json:"title"`
+	OriginalTitle       string            `json:"original_title,omitempty"`
+	OriginalLanguage    string            `json:"original_language,omitempty"`
+	OriginCountries     []string          `json:"origin_countries,omitempty"`
+	Tagline             string            `json:"tagline,omitempty"`
+	Overview            string            `json:"overview,omitempty"`
+	ReleaseDate         string            `json:"release_date,omitempty"`
+	Year                int               `json:"year,omitempty"`
+	Runtime             int               `json:"runtime,omitempty"`
+	Genres              []string          `json:"genres,omitempty"`
+	VoteAverage         float64           `json:"vote_average,omitempty"`
+	VoteCount           int               `json:"vote_count,omitempty"`
+	Status              string            `json:"status,omitempty"`
+	ContentRating       string            `json:"content_rating,omitempty"`
+	ProductionCompanies []string          `json:"production_companies,omitempty"`
+	Networks            []string          `json:"networks,omitempty"`
+	NumberOfSeasons     int               `json:"number_of_seasons,omitempty"`
+	NumberOfEpisodes    int               `json:"number_of_episodes,omitempty"`
+	Director            string            `json:"director,omitempty"`
+	Creators            []string          `json:"creators,omitempty"`
+	Cast                []MediaCastMember `json:"cast,omitempty"`
+}
+
 type CreateRequestInput struct {
 	// CatalogSeason binds a card offer to the catalog rows checked at insert.
 	// Only the catalog adapter sets it. Discovery requests have no local subject.

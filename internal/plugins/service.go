@@ -808,8 +808,9 @@ func (s *Service) start(ctx context.Context, installationID int, allowResident b
 		Config:         configEntries,
 		// Every RPC to a lazily started plugin resolves its client through
 		// ensureClient, which starts it again. A resident is the
-		// supervisor's to keep up.
-		StopWhenIdle: !isResidentManifest(manifest),
+		// supervisor's to keep up, and a plugin declaring stay_running
+		// explicitly opts out of idle stops (e.g. background watchdogs).
+		StopWhenIdle: !isResidentManifest(manifest) && !manifest.GetStayRunning(),
 	})
 	if err != nil || client == nil {
 		// Binding this host's identity can fail before Host.Start retires the

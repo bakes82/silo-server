@@ -191,6 +191,12 @@ func (p *HTTPProxy) serveRoute(w http.ResponseWriter, r *http.Request, installat
 				if ident.ProfileIsPrimary {
 					headers["X-Silo-Profile-Primary"] = "true"
 				}
+				if ident.AccessGroupID != nil && *ident.AccessGroupID > 0 {
+					headers["X-Silo-Access-Group-Id"] = strconv.FormatInt(*ident.AccessGroupID, 10)
+				}
+				if ident.ParentAccessGroupID != nil && *ident.ParentAccessGroupID > 0 {
+					headers["X-Silo-Parent-Access-Group-Id"] = strconv.FormatInt(*ident.ParentAccessGroupID, 10)
+				}
 			}
 		}
 	}

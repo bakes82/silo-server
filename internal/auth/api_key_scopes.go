@@ -23,7 +23,32 @@ const (
 	ScopeAdminUsers = "admin:users"
 
 	// ScopeAdminAccessGroupsRead covers read-only access-group discovery.
-	ScopeAdminAccessGroupsRead    = "admin:access-groups:read"
+	ScopeAdminAccessGroupsRead = "admin:access-groups:read"
+	// ScopeAdminAccessGroupsSubgroups covers reading all access groups and
+	// creating, updating, or deleting child (nested) access groups under a
+	// parent group. It may never create, edit, or delete top-level or default
+	// access groups.
+	ScopeAdminAccessGroupsSubgroups = "admin:access-groups:subgroups"
+	// ScopeAdminUsersProfiles covers managing household profiles (including
+	// profile avatars and local profile PINs) on non-admin user accounts.
+	ScopeAdminUsersProfiles = "admin:users:profiles"
+	// ScopeAdminUsersCollections covers managing personal collections for
+	// profiles on non-admin user accounts.
+	ScopeAdminUsersCollections = "admin:users:collections"
+	// ScopeAdminUsersSections covers managing home and library section layout
+	// overrides for profiles on non-admin user accounts.
+	ScopeAdminUsersSections = "admin:users:sections"
+	// ScopeAdminUsersCatalogRead covers browsing the catalog and libraries as
+	// one profile of an account sees them (strictly filtered by that profile's
+	// libraries and maturity limits).
+	ScopeAdminUsersCatalogRead = "admin:users:catalog:read"
+	// ScopeAdminInvitations covers creating, resending, and revoking non-admin
+	// email/link invitations and managing signup invite codes.
+	ScopeAdminInvitations = "admin:invitations"
+	// ScopeAdminRequestsModerate covers reading the media request queue and
+	// approving, declining, canceling, or retrying requests, without touching
+	// request settings, integrations, or routing rules.
+	ScopeAdminRequestsModerate    = "admin:requests:moderate"
 	ScopeAdminSessionsSummaryRead = "admin:sessions:summary:read"
 	ScopeLibrariesRead            = "libraries:read"
 
@@ -126,6 +151,41 @@ func APIKeyScopeCatalog() []APIKeyScope {
 			Description: "Read access groups and their policies.",
 		},
 		{
+			Name:        ScopeAdminAccessGroupsSubgroups,
+			Audience:    APIKeyScopeAudienceAdmin,
+			Description: "Read access groups and create, update, or delete nested child access groups under a parent group. Cannot modify top-level or default groups.",
+		},
+		{
+			Name:        ScopeAdminUsersProfiles,
+			Audience:    APIKeyScopeAudienceAdmin,
+			Description: "Create, update, and delete household profiles and profile avatars on non-admin user accounts.",
+		},
+		{
+			Name:        ScopeAdminUsersCollections,
+			Audience:    APIKeyScopeAudienceAdmin,
+			Description: "Read and manage personal collections on non-admin user profiles.",
+		},
+		{
+			Name:        ScopeAdminUsersSections,
+			Audience:    APIKeyScopeAudienceAdmin,
+			Description: "Read, preview, replace, and reset home and library section overrides on non-admin user profiles.",
+		},
+		{
+			Name:        ScopeAdminUsersCatalogRead,
+			Audience:    APIKeyScopeAudienceAdmin,
+			Description: "Browse the catalog and libraries as a specific user profile sees them, filtered by that profile's libraries and ratings.",
+		},
+		{
+			Name:        ScopeAdminInvitations,
+			Audience:    APIKeyScopeAudienceAdmin,
+			Description: "List, send, resend, and revoke non-admin user invitations and manage signup invite codes.",
+		},
+		{
+			Name:        ScopeAdminRequestsModerate,
+			Audience:    APIKeyScopeAudienceAdmin,
+			Description: "Read media requests and approve, decline, cancel, or retry them. Cannot change request settings or integrations.",
+		},
+		{
 			Name: ScopeAdminMonitorRead, Audience: APIKeyScopeAudienceAdmin,
 			Description: "Monitor the server read-only: live sessions, playback history, activity stats, " +
 				"accounts, devices, downloads, node and host health, the catalog listing, and media requests. Never exposes filesystem paths, " +
@@ -202,6 +262,23 @@ func UserAPIKeyScopesOnly(scopes []string) bool {
 		}
 	}
 	return true
+}
+
+// HasAdminAPIKeyScope reports whether scopes contains at least one scope with
+// the admin audience.
+func HasAdminAPIKeyScope(scopes []string) bool {
+	if len(scopes) == 0 {
+		return false
+	}
+	catalog := APIKeyScopeCatalog()
+	for _, s := range scopes {
+		if slices.ContainsFunc(catalog, func(c APIKeyScope) bool {
+			return c.Name == s && c.Audience == APIKeyScopeAudienceAdmin
+		}) {
+			return true
+		}
+	}
+	return false
 }
 
 // APIKeyEventScopes are the user scopes that open the realtime events socket.

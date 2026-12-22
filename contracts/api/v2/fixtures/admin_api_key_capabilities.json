@@ -1,5 +1,5 @@
 {
-  "revision": "71b99943b8a9564ed553b0b37cb53d10d621f48692b396b8bacb2e09b17bf871",
+  "revision": "3d9bae12dd95c68622788be19d02bf514a22cc4efc8000084242b6724643abc0",
   "state": "available",
   "allowed": true,
   "available": true,
@@ -48,6 +48,41 @@
     {
       "name": "admin:access-groups:read",
       "description": "Read access groups and their policies.",
+      "audience": "admin"
+    },
+    {
+      "name": "admin:access-groups:subgroups",
+      "description": "Read access groups and create, update, or delete nested child access groups under a parent group. Cannot modify top-level or default groups.",
+      "audience": "admin"
+    },
+    {
+      "name": "admin:users:profiles",
+      "description": "Create, update, and delete household profiles and profile avatars on non-admin user accounts.",
+      "audience": "admin"
+    },
+    {
+      "name": "admin:users:collections",
+      "description": "Read and manage personal collections on non-admin user profiles.",
+      "audience": "admin"
+    },
+    {
+      "name": "admin:users:sections",
+      "description": "Read, preview, replace, and reset home and library section overrides on non-admin user profiles.",
+      "audience": "admin"
+    },
+    {
+      "name": "admin:users:catalog:read",
+      "description": "Browse the catalog and libraries as a specific user profile sees them, filtered by that profile's libraries and ratings.",
+      "audience": "admin"
+    },
+    {
+      "name": "admin:invitations",
+      "description": "List, send, resend, and revoke non-admin user invitations and manage signup invite codes.",
+      "audience": "admin"
+    },
+    {
+      "name": "admin:requests:moderate",
+      "description": "Read media requests and approve, decline, cancel, or retry them. Cannot change request settings or integrations.",
       "audience": "admin"
     },
     {

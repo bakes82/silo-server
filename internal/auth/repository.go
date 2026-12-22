@@ -61,7 +61,7 @@ func NewUserRepository(pool *pgxpool.Pool) *UserRepository {
 // Kept in one place so scanUser stays in sync.
 const allColumns = `id, email, username, password_hash, local_password_login_enabled, password_change_required, role, permissions, enabled,
 	library_ids, max_playback_quality, access_policy_revision,
-	max_streams, max_transcodes, max_remote_stream_bitrate_kbps, max_local_stream_bitrate_kbps, transcode_allowed, audio_transcode_allowed, max_profiles, download_allowed,
+	max_streams, max_transcodes, stream_priority, max_remote_stream_bitrate_kbps, max_local_stream_bitrate_kbps, transcode_allowed, audio_transcode_allowed, max_profiles, download_allowed,
 	download_transcode_allowed, requests_allowed, access_group_id, is_owner, break_glass, created_at, updated_at`
 
 // userLogin receives users.email, users.username, and users.password_hash,
@@ -110,6 +110,7 @@ func scanUser(row pgx.Row) (*models.User, error) {
 		&u.AccessPolicyRevision,
 		&u.MaxStreams,
 		&u.MaxTranscodes,
+		&u.StreamPriority,
 		&u.MaxRemoteStreamBitrateKbps,
 		&u.MaxLocalStreamBitrateKbps,
 		&u.TranscodeAllowed,
@@ -155,6 +156,7 @@ func scanUsers(rows pgx.Rows) ([]*models.User, error) {
 			&u.AccessPolicyRevision,
 			&u.MaxStreams,
 			&u.MaxTranscodes,
+			&u.StreamPriority,
 			&u.MaxRemoteStreamBitrateKbps,
 			&u.MaxLocalStreamBitrateKbps,
 			&u.TranscodeAllowed,
@@ -216,7 +218,7 @@ func createUser(ctx context.Context, db interface {
 	// means "inherit from the access group" (the columns carry no defaults).
 	cols := []string{
 		"email", "username", "password_hash", "local_password_login_enabled", "password_change_required", "role", "permissions",
-		"library_ids", "max_playback_quality", "max_streams", "max_transcodes", "max_remote_stream_bitrate_kbps", "max_local_stream_bitrate_kbps",
+		"library_ids", "max_playback_quality", "max_streams", "max_transcodes", "stream_priority", "max_remote_stream_bitrate_kbps", "max_local_stream_bitrate_kbps",
 		"transcode_allowed", "audio_transcode_allowed", "max_profiles", "download_allowed", "download_transcode_allowed",
 		"requests_allowed",
 	}
@@ -234,6 +236,7 @@ func createUser(ctx context.Context, db interface {
 		normalizeQualityOverride(input.MaxPlaybackQuality),
 		input.MaxStreams,
 		input.MaxTranscodes,
+		input.StreamPriority,
 		input.MaxRemoteStreamBitrateKbps,
 		input.MaxLocalStreamBitrateKbps,
 		input.TranscodeAllowed,
@@ -504,6 +507,7 @@ func updateUser(ctx context.Context, db interface {
 		},
 		{column: "max_streams", set: input.MaxStreams.Set, value: input.MaxStreams.Value},
 		{column: "max_transcodes", set: input.MaxTranscodes.Set, value: input.MaxTranscodes.Value},
+		{column: "stream_priority", set: input.StreamPriority.Set, value: input.StreamPriority.Value},
 		{column: "max_remote_stream_bitrate_kbps", set: input.MaxRemoteStreamBitrateKbps.Set, value: input.MaxRemoteStreamBitrateKbps.Value},
 		{column: "max_local_stream_bitrate_kbps", set: input.MaxLocalStreamBitrateKbps.Set, value: input.MaxLocalStreamBitrateKbps.Value},
 		{column: "transcode_allowed", set: input.TranscodeAllowed.Set, value: input.TranscodeAllowed.Value},
@@ -911,8 +915,12 @@ func (r *UserRepository) CreateInvited(ctx context.Context, input models.CreateU
 	if enabled != signupEnabledValue {
 		return nil, ErrSignupDisabled
 	}
-	if err := redeemCode(ctx, tx, code); err != nil {
+	ic, err := redeemCode(ctx, tx, code)
+	if err != nil {
 		return nil, err
+	}
+	if ic.AccessGroupID != nil && input.AccessGroupID == nil {
+		input.AccessGroupID = ic.AccessGroupID
 	}
 	user, err := createUser(ctx, tx, input)
 	if err != nil {

@@ -4,6 +4,8 @@ import { render, screen } from "@testing-library/react";
 import type userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
 
+import type { GroupEvictionPolicy } from "@/api/types";
+
 import AdminAccessGroups from "./AdminAccessGroups";
 
 export async function pickOption(
@@ -17,6 +19,7 @@ export async function pickOption(
 
 export const GROUP = {
   id: "1",
+  parent_group_id: null as string | null,
   name: "Kids",
   description: "",
   library_ids: ["2"],
@@ -29,6 +32,9 @@ export const GROUP = {
   max_transcodes: 0,
   group_max_streams: 0,
   group_max_transcodes: 0,
+  stream_priority: 0,
+  group_eviction_policy: "none" as GroupEvictionPolicy,
+  group_evict_paused_first: true,
   max_remote_stream_bitrate_kbps: 0,
   max_local_stream_bitrate_kbps: 0,
   max_profiles: 5,

@@ -13,6 +13,7 @@ export function storedGroupBody(group: AccessGroup): AccessGroupInput {
   return {
     name: group.name.trim(),
     description: group.description.trim(),
+    parent_group_id: group.parent_group_id,
     library_ids: group.library_ids,
     max_playback_quality: playbackQualityValueFromPreset(
       playbackQualityPresetFromValue(group.max_playback_quality),
@@ -25,6 +26,9 @@ export function storedGroupBody(group: AccessGroup): AccessGroupInput {
     max_transcodes: group.max_transcodes,
     group_max_streams: group.group_max_streams,
     group_max_transcodes: group.group_max_transcodes,
+    stream_priority: group.stream_priority,
+    group_eviction_policy: group.group_eviction_policy,
+    group_evict_paused_first: group.group_evict_paused_first,
     max_remote_stream_bitrate_kbps: group.max_remote_stream_bitrate_kbps,
     max_local_stream_bitrate_kbps: group.max_local_stream_bitrate_kbps,
     max_profiles: group.max_profiles,

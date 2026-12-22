@@ -210,6 +210,7 @@ const (
 // restoredFlagColumns are the boolean columns of restored tables that are
 // not stricterFlags, each with why the backup's value is the one to keep.
 var restoredFlagColumns = map[string]string{
+	"access_groups.group_evict_paused_first":                  "shared-pool preemption tie-breaker preference; stream priority comparison guards access",
 	"access_groups.is_default":                                "which group new accounts join; the invitation carry compares the policy it grants",
 	"admin_playback_history.compat_origin":                    whyHistory,
 	"admin_playback_history.completed":                        whyHistory,
